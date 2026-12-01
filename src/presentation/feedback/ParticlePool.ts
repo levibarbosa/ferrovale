@@ -1,12 +1,12 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { store } from '../../core/GameStore';
 import { rnd } from '../../core/Random';
 import { CFG } from '../../core/SaveManager';
 import { AK, AKB } from '../../data/world/biomes.data';
 import { THL } from '../../data/world/dungeons.data';
 import { WNU } from '../ChunkRenderer';
-import { QH, SG, TILT, YAW, scene } from '../SceneManager';
+import { QH, SG, TILT, VPH, VPW, YAW, cam, scene, v3 } from '../SceneManager';
 import { T2 } from '../art/PixelCanvas';
 import { CHIM } from '../world/Buildings';
 import { IA } from '../world/Props3D';
@@ -288,5 +288,23 @@ export function boot3() {
       t: 9,
       L: 1
     });
+  }
+}
+
+/** Números e textos flutuantes (tempo real: continuam subindo mesmo na pausa). */
+export function updateFloatingTexts(rdt) {
+  for (let i = FL.length - 1; i >= 0; i--) {
+    const f = FL[i];
+    f.a += rdt;
+    v3.set(f.x, 2.4 + f.a * 1.2, f.z).project(cam);
+    f.e.style.left = (v3.x * .5 + .5) * VPW() + 'px';
+    f.e.style.top = (-v3.y * .5 + .5) * VPH() + 'px';
+    f.e.style.display = 'block';
+    f.e.style.opacity = 1 - f.a / .9;
+    f.e.style.transform = 'translate(-50%,-100%) scale(' + f.k * (1 + Math.max(0, .18 - f.a) * (f.k > 1 ? 4.5 : 3)) + ')';
+    if (f.a > .9) {
+      f.e.remove();
+      FL.splice(i, 1);
+    }
   }
 }

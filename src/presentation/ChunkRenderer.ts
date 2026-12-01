@@ -1,6 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../core/GameStore';
 import * as THREE from 'three';
+import { store } from '../core/GameStore';
 import { drng, ri, rnd } from '../core/Random';
 import { CFG } from '../core/SaveManager';
 import { WCOL } from '../data/world/biomes.data';

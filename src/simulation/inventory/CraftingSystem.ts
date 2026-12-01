@@ -1,17 +1,13 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { save } from '../../core/SaveManager';
 import { UG, UPG } from '../../data/items/forge.data';
 import { RNM } from '../../data/items/rarity.data';
 import { EQB } from '../../data/items/weapons.data';
-import { dress } from '../../presentation/EntityRenderer';
-import { burst } from '../../presentation/feedback/ParticlePool';
 import { calcM, itDmg, itHp } from '../combat/DamageCalculator';
 import { EV, cnt, eq, has, mt, own, slotOf, up } from './InventorySystem';
 import { INV, shops } from './ItemCatalog';
-import { banner, hud, toast } from '../../ui/hud/HudController';
-import { chrDraw } from '../../ui/panels/CharacterPanel';
-
 export const upRow = k => {
   const [nm, mm, bn] = UPG[k],
     L = (up[k] | 0) + 1,
@@ -116,7 +112,9 @@ export function evolve(id) {
   const c = evCost(id);
   if (!c) return;
   if (cnt('stE') < c.e || cnt('stL') < c.l || store.gold < c.g) {
-    toast('Faltam pedras ou ouro para evoluir');
+    bus.emit('ui:toast', {
+      text: 'Faltam pedras ou ouro para evoluir'
+    });
     return;
   }
   own.stE -= c.e;
@@ -128,11 +126,25 @@ export function evolve(id) {
   store.gold -= c.g;
   EV[id] = (EV[id] | 0) + 1;
   store.maxHp = calcM();
-  burst(store.playerX, 1, store.playerZ, 28, c.l ? '#ffc850' : '#c89aff', 3, 4, .9);
-  banner('EVOLUÇÃO!', INV.find(i => i.id == id).n + ' chegou à Ev ' + EV[id]);
-  dress();
-  hud();
-  chrDraw();
+  bus.emit('fx:burst', {
+    x: store.playerX,
+    y: 1,
+    z: store.playerZ,
+    count: 28,
+    color: c.l ? '#ffc850' : '#c89aff',
+    speed: 3,
+    up: 4,
+    life: .9
+  });
+  bus.emit('ui:banner', {
+    title: 'EVOLUÇÃO!',
+    subtitle: INV.find(i => i.id == id).n + ' chegou à Ev ' + EV[id]
+  });
+  bus.emit('player:appearanceChanged', {});
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'character'
+  });
   save();
 }
 

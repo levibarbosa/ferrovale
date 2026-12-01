@@ -1,10 +1,10 @@
-import { HUD_TEMPLATE, FADE_TEMPLATE } from './hud/HudController';
-import { DIALOG_TEMPLATE } from './panels/DialogBox';
-import { SHOP_TEMPLATE } from './panels/ShopPanel';
-import { CHARACTER_TEMPLATE } from './panels/CharacterPanel';
-import { PAUSE_TEMPLATE } from './panels/PausePanel';
+import { FADE_TEMPLATE, HUD_TEMPLATE } from './hud/HudController';
 import { BAG_TEMPLATE } from './inventory/BackpackGrid';
+import { CHARACTER_TEMPLATE } from './panels/CharacterPanel';
+import { DIALOG_TEMPLATE } from './panels/DialogBox';
 import { MAP_TEMPLATE } from './panels/MapPanel';
+import { PAUSE_TEMPLATE } from './panels/PausePanel';
+import { SHOP_TEMPLATE } from './panels/ShopPanel';
 
 /**
  * Monta a marcação estática da interface dentro do container raiz, na mesma ordem

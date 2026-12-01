@@ -1,4 +1,5 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
@@ -6,9 +7,6 @@ import { SL } from '../../data/items/armor.data';
 import { MN } from '../../data/items/materials.data';
 import { RCOL } from '../../data/items/rarity.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
-import { dress } from '../../presentation/EntityRenderer';
-import { AU } from '../../presentation/audio/SynthAudioEngine';
-import { FT, burst } from '../../presentation/feedback/ParticlePool';
 import { SUM, mercTp, summonSk } from '../ai/AllySystem';
 import { MON } from '../ai/BehaviorRunner';
 import { clearPJ, kill } from '../combat/CombatSystem';
@@ -17,9 +15,6 @@ import { INV, RARE } from './ItemCatalog';
 import { stop } from '../physics/MovementSystem';
 import { exitD, inD } from '../world/Dungeon';
 import { HST, baseSpot, travelTo } from '../world/Housing';
-import { hud, toast } from '../../ui/hud/HudController';
-import { bagDraw } from '../../ui/inventory/BackpackGrid';
-import { chrDraw } from '../../ui/panels/CharacterPanel';
 
 /* jogador */
 export const own = {};
@@ -96,7 +91,10 @@ export function give(id, q) {
     return 1;
   }
   PEND[id] = (PEND[id] | 0) + q;
-  toast('Inventário cheio! ' + INV.find(i => i.id == id).n + ' aguardando espaço', '#ffb040');
+  bus.emit('ui:toast', {
+    text: 'Inventário cheio! ' + INV.find(i => i.id == id).n + ' aguardando espaço',
+    color: '#ffb040'
+  });
   return 0;
 }
 export function pullPend() {
@@ -117,7 +115,10 @@ export function pullPend() {
   return n;
 }
 export const bagFull = () => {
-  toast('Inventário cheio! (' + bagItems().length + '/' + BAGN + ')', '#ffb040');
+  bus.emit('ui:toast', {
+    text: 'Inventário cheio! (' + bagItems().length + '/' + BAGN + ')',
+    color: '#ffb040'
+  });
 };
 export let NEWI;
 export function trackNew() {
@@ -129,7 +130,9 @@ export function trackNew() {
 export function useItem() {
   const o = (store.poisonTime > 0 ? ['herb'] : []).concat(['hp', 'bread', 'apple', 'herb', 'hp2']).find(i => own[i] > 0);
   if (!o) {
-    toast('Nada para curar');
+    bus.emit('ui:toast', {
+      text: 'Nada para curar'
+    });
     return;
   }
   useById(o);
@@ -138,18 +141,29 @@ export let lantOn = 1;
 /* itens usáveis */
 const heal = v => {
   if (store.hp >= store.maxHp) {
-    toast('Vida cheia', '#f4c542');
+    bus.emit('ui:toast', {
+      text: 'Vida cheia',
+      color: '#f4c542'
+    });
     return false;
   }
   store.hp = Math.min(store.maxHp, store.hp + v);
-  FT(store.playerX, store.playerZ, '+' + v, '#7dff7d');
+  bus.emit('fx:floatText', {
+    x: store.playerX,
+    z: store.playerZ,
+    text: '+' + v,
+    color: '#7dff7d'
+  });
 };
 const pct = (f, m0) => Math.max(m0, Math.round(store.maxHp * f));
 export const USE = {
   hp2: () => heal(pct(.6, 15)),
   tonic: () => {
     store.furyTime = 30;
-    toast('Fúria! +50% de dano por 30s', '#f4c542');
+    bus.emit('ui:toast', {
+      text: 'Fúria! +50% de dano por 30s',
+      color: '#f4c542'
+    });
   },
   hp: () => heal(pct(.3, 6)),
   bread: () => heal(pct(.15, 3)),
@@ -158,18 +172,29 @@ export const USE = {
     if (store.poisonTime > 0) {
       store.poisonTime = 0;
       store.hp = Math.min(store.maxHp, store.hp + pct(.1, 2));
-      toast('Veneno curado!', '#9ae05a');
+      bus.emit('ui:toast', {
+        text: 'Veneno curado!',
+        color: '#9ae05a'
+      });
       return;
     }
     return heal(pct(.1, 2));
   },
   speed: () => {
     store.speedBoostTime = 8;
-    toast('Vigor! Você está mais rápido', '#f4c542');
+    bus.emit('ui:toast', {
+      text: 'Vigor! Você está mais rápido',
+      color: '#f4c542'
+    });
   },
   bomb: () => {
     store.bombFlash = .35;
-    FT(store.playerX, store.playerZ, 'BOOM!', '#ffa040');
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ,
+      text: 'BOOM!',
+      color: '#ffa040'
+    });
     for (const m of MON.slice()) if (Math.hypot(m.x - store.playerX, m.z - store.playerZ) < 3.5) {
       const d = Math.hypot(m.x - store.playerX, m.z - store.playerZ) || 1;
       const bd = Math.round(8 + dmgNow() * 1.5);
@@ -177,7 +202,12 @@ export const USE = {
       m.fl = .2;
       m.kx = (m.x - store.playerX) / d * 9;
       m.kz = (m.z - store.playerZ) / d * 9;
-      FT(m.x, m.z, '-' + bd, '#ffa040');
+      bus.emit('fx:floatText', {
+        x: m.x,
+        z: m.z,
+        text: '-' + bd,
+        color: '#ffa040'
+      });
       if (m.hp <= 0) kill(m);
     }
   },
@@ -190,23 +220,52 @@ export const USE = {
     stop();
     updChunks(1);
     mercTp();
-    toast(store.baseHouseKey ? 'Você voltou para casa' : 'Você retornou à praça', '#f4c542');
+    bus.emit('ui:toast', {
+      text: store.baseHouseKey ? 'Você voltou para casa' : 'Você retornou à praça',
+      color: '#f4c542'
+    });
   },
   barrier: () => {
     store.barrierShield = Math.max(store.barrierShield, Math.round(store.maxHp * .3));
     store.barrierTime = 15;
-    burst(store.playerX, 1, store.playerZ, 20, '#7cc4ff', 2.4, 2.6, .7);
-    toast('Barreira espiritual: +' + store.barrierShield + ' de escudo por 15s', '#7cc4ff');
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: 1,
+      z: store.playerZ,
+      count: 20,
+      color: '#7cc4ff',
+      speed: 2.4,
+      up: 2.6,
+      life: .7
+    });
+    bus.emit('ui:toast', {
+      text: 'Barreira espiritual: +' + store.barrierShield + ' de escudo por 15s',
+      color: '#7cc4ff'
+    });
   },
   antid: () => {
     store.poisonTime = 0;
     store.poisonImmuneTime = 45;
-    burst(store.playerX, 1, store.playerZ, 14, '#9af05a', 2, 2.4, .6);
-    toast('Veneno curado · imune por 45s', '#9ae05a');
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: 1,
+      z: store.playerZ,
+      count: 14,
+      color: '#9af05a',
+      speed: 2,
+      up: 2.4,
+      life: .6
+    });
+    bus.emit('ui:toast', {
+      text: 'Veneno curado · imune por 45s',
+      color: '#9ae05a'
+    });
   },
   skscroll: () => {
     if (SUM.length >= 2) {
-      toast('Já há 2 esqueletos invocados');
+      bus.emit('ui:toast', {
+        text: 'Já há 2 esqueletos invocados'
+      });
       return false;
     }
     summonSk();
@@ -217,12 +276,27 @@ export const USE = {
       m.bl = 4;
       n++;
     }
-    for (let i = 0; i < 5; i++) burst(store.playerX + (rnd() - .5) * 5, .6, store.playerZ + (rnd() - .5) * 5, 12, '#a8a8b4', 2.6, 1.4, 1.2);
-    toast(n ? 'Fumaça! ' + n + ' inimigo' + (n > 1 ? 's' : '') + ' cego' + (n > 1 ? 's' : '') + ' por 4s' : 'Fumaça! Nenhum inimigo por perto', '#c8c8d0');
+    for (let i = 0; i < 5; i++) bus.emit('fx:burst', {
+      x: store.playerX + (rnd() - .5) * 5,
+      y: .6,
+      z: store.playerZ + (rnd() - .5) * 5,
+      count: 12,
+      color: '#a8a8b4',
+      speed: 2.6,
+      up: 1.4,
+      life: 1.2
+    });
+    bus.emit('ui:toast', {
+      text: n ? 'Fumaça! ' + n + ' inimigo' + (n > 1 ? 's' : '') + ' cego' + (n > 1 ? 's' : '') + ' por 4s' : 'Fumaça! Nenhum inimigo por perto',
+      color: '#c8c8d0'
+    });
   },
   lantern: () => {
     lantOn ^= 1;
-    toast(lantOn ? 'Lanterna acesa' : 'Lanterna apagada', '#f4c542');
+    bus.emit('ui:toast', {
+      text: lantOn ? 'Lanterna acesa' : 'Lanterna apagada',
+      color: '#f4c542'
+    });
   }
 };
 export function useById(id) {
@@ -230,44 +304,57 @@ export function useById(id) {
   const f = USE[id];
   if (!f) {
     const it = INV.find(i => i.id == id);
-    toast(it.r ? it.n + ' · efeito passivo' : 'Sem uso direto · venda numa loja', it.r ? RCOL[it.r] : '#f4c542');
+    bus.emit('ui:toast', {
+      text: it.r ? it.n + ' · efeito passivo' : 'Sem uso direto · venda numa loja',
+      color: it.r ? RCOL[it.r] : '#f4c542'
+    });
     return;
   }
   if (f() === false) return;
-  AU.sfx({
-    hp: 'heal',
-    hp2: 'heal',
-    bread: 'heal',
-    apple: 'heal',
-    herb: 'heal',
-    antid: 'heal',
-    tonic: 'buff',
-    speed: 'buff',
-    bomb: 'boom',
-    scroll: 'warp',
-    hstone: 'warp',
-    barrier: 'shield',
-    skscroll: 'summon',
-    smoke: 'smoke',
-    lantern: 'ui'
-  }[id] || 'ui');
+  bus.emit('audio:sfx', {
+    id: {
+      hp: 'heal',
+      hp2: 'heal',
+      bread: 'heal',
+      apple: 'heal',
+      herb: 'heal',
+      antid: 'heal',
+      tonic: 'buff',
+      speed: 'buff',
+      bomb: 'boom',
+      scroll: 'warp',
+      hstone: 'warp',
+      barrier: 'shield',
+      skscroll: 'summon',
+      smoke: 'smoke',
+      lantern: 'ui'
+    }[id] || 'ui'
+  });
   if (INV.find(i => i.id == id).s) own[id]--;
-  hud();
+  bus.emit('ui:refresh', {});
 }
 export function unEq(k) {
   const id = eq(k);
   if (!id) return;
   if (bagItems().length >= BAGN) {
-    toast('Inventário cheio! Sem espaço para guardar ' + INV.find(i => i.id == id).n, '#ffb040');
+    bus.emit('ui:toast', {
+      text: 'Inventário cheio! Sem espaço para guardar ' + INV.find(i => i.id == id).n,
+      color: '#ffb040'
+    });
     return;
   }
   EQ[k] = '-';
   store.maxHp = calcM();
   store.hp = Math.min(store.hp, store.maxHp);
-  dress();
-  toast(INV.find(i => i.id == id).n + ' guardado na bolsa', '#c8b8a0');
-  hud();
-  bagDraw();
+  bus.emit('player:appearanceChanged', {});
+  bus.emit('ui:toast', {
+    text: INV.find(i => i.id == id).n + ' guardado na bolsa',
+    color: '#c8b8a0'
+  });
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'bag'
+  });
   save();
 }
 export function swapEq(k) {
@@ -276,9 +363,11 @@ export function swapEq(k) {
   EQ[k] = o[(o.indexOf(eq(k)) + 1) % o.length];
   store.maxHp = calcM();
   store.hp = Math.min(store.hp, store.maxHp);
-  dress();
-  hud();
-  chrDraw();
+  bus.emit('player:appearanceChanged', {});
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'character'
+  });
   save();
 }
 
@@ -297,15 +386,21 @@ export function boot2() {
 export function boot3() {
   USE.hstone = () => {
     if (!store.baseHouseKey) {
-      toast('Defina uma casa como base primeiro');
+      bus.emit('ui:toast', {
+        text: 'Defina uma casa como base primeiro'
+      });
       return false;
     }
     if (inD && !(store.dungeon && store.dungeon.ho)) {
-      toast('Não funciona dentro de masmorras');
+      bus.emit('ui:toast', {
+        text: 'Não funciona dentro de masmorras'
+      });
       return false;
     }
     if (store.homeStoneCooldown > 0) {
-      toast('Pedra do Lar recarregando: ' + Math.ceil(store.homeStoneCooldown) + 's');
+      bus.emit('ui:toast', {
+        text: 'Pedra do Lar recarregando: ' + Math.ceil(store.homeStoneCooldown) + 's'
+      });
       return false;
     }
     store.homeStoneCooldown = own.hglass ? 45 : 90;

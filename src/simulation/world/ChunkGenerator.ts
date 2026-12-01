@@ -1,6 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
-import { SVD } from '../../core/SaveManager';
+import { earlySave } from '../persistence/SaveGame';
 
 /* mundo infinito procedural */
 export const WB = 30000;
@@ -85,7 +85,7 @@ export function boot1() {
   /* a seed salva já é o SEED0 final: usar como está (antes somava +1 a cada carregamento e o mundo mudava) */
   SEED0 = (() => {
     const u = +new URLSearchParams(location.search).get('seed'),
-      v = SVD && +SVD.seed;
+      v = earlySave && +earlySave.seed;
     if (u) return u % 2147483646 + 1;
     if (v >= 1 && v <= 2147483646) return v;
     return Date.now() % 2147483646 + 1;

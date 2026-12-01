@@ -1,4 +1,5 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
@@ -6,14 +7,10 @@ import { RCOL, RNM } from '../../data/items/rarity.data';
 import { sh } from '../../presentation/EntityRenderer';
 import { scene, spr } from '../../presentation/SceneManager';
 import { hpkC } from '../../presentation/art/Sprites';
-import { AU } from '../../presentation/audio/SynthAudioEngine';
-import { FT, burst } from '../../presentation/feedback/ParticlePool';
 import { cnt, own } from './InventorySystem';
 import { RARE } from './ItemCatalog';
 import { freeNear } from '../physics/MovementSystem';
 import { inD } from '../world/Dungeon';
-import { hud, toast } from '../../ui/hud/HudController';
-
 export function rollRare(b) {
   const u = rnd() * (1 + b),
     t = u > .97 ? 3 : u > .75 ? 2 : 1,
@@ -24,13 +21,26 @@ export function giveRare(it, x, z) {
   if (!it) {
     const g = 150;
     store.gold += g;
-    FT(x, z, '+' + g + ' G', '#f4c542');
+    bus.emit('fx:floatText', {
+      x: x,
+      z: z,
+      text: '+' + g + ' G',
+      color: '#f4c542'
+    });
     return;
   }
   own[it.id] = cnt(it.id) + 1;
-  FT(x, z - 1, it.n, RCOL[it.r]);
-  toast(RNM[it.r] + '! ' + it.n, RCOL[it.r]);
-  hud();
+  bus.emit('fx:floatText', {
+    x: x,
+    z: z - 1,
+    text: it.n,
+    color: RCOL[it.r]
+  });
+  bus.emit('ui:toast', {
+    text: RNM[it.r] + '! ' + it.n,
+    color: RCOL[it.r]
+  });
+  bus.emit('ui:refresh', {});
   save();
 }
 export const PK = [];
@@ -65,11 +75,27 @@ export function pkUpd(dt) {
     }
     if (p.t > 22 || d < 1 && store.hp < store.maxHp) {
       if (p.t <= 22) {
-        AU.sfx('heal');
+        bus.emit('audio:sfx', {
+          id: 'heal'
+        });
         const v = Math.max(3, Math.round(store.maxHp * .25));
         store.hp = Math.min(store.maxHp, store.hp + v);
-        FT(store.playerX, store.playerZ, '+' + v, '#7dff7d');
-        burst(p.x, .6, p.z, 12, '#ff6a8a', 1.6, 2.5, .6);
+        bus.emit('fx:floatText', {
+          x: store.playerX,
+          z: store.playerZ,
+          text: '+' + v,
+          color: '#7dff7d'
+        });
+        bus.emit('fx:burst', {
+          x: p.x,
+          y: .6,
+          z: p.z,
+          count: 12,
+          color: '#ff6a8a',
+          speed: 1.6,
+          up: 2.5,
+          life: .6
+        });
       }
       scene.remove(p.m, p.s);
       PK.splice(i, 1);

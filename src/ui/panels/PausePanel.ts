@@ -1,7 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { TOUCH, keys } from '../../core/InputManager';
-import { CFG, SVK, cfgSave } from '../../core/SaveManager';
+import { CFG, cfgSave, wipeSave } from '../../core/SaveManager';
 import { HAB, MT, NMT } from '../../data/enemies/forest-mobs.data';
 import { SL } from '../../data/items/armor.data';
 import { UPG } from '../../data/items/forge.data';
@@ -156,7 +156,7 @@ export function boot() {
       return;
     }
     try {
-      localStorage.removeItem(SVK);
+      wipeSave();
     } catch (e) {}
     store.autosaveTimer = 1e9;
     location.reload();

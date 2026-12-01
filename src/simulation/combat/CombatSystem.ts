@@ -1,14 +1,12 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { bus } from '../../core/EventBus';
+import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { MT } from '../../data/enemies/forest-mobs.data';
 import { DY, rmSp } from '../../presentation/EntityRenderer';
 import { YAW, scene } from '../../presentation/SceneManager';
 import { T2 } from '../../presentation/art/PixelCanvas';
-import { AU } from '../../presentation/audio/SynthAudioEngine';
-import { RMO, SWT, sw } from '../../presentation/feedback/HitFeedbackSystem';
-import { FT, burst } from '../../presentation/feedback/ParticlePool';
 import { glowC } from '../../presentation/world/Props3D';
 import { ARW, MER, PT, mHit, mercHurt } from '../ai/AllySystem';
 import { MON } from '../ai/BehaviorRunner';
@@ -16,11 +14,9 @@ import { MAXL, WPN, calcM, dmgNow, eqBlk, xpNext } from './DamageCalculator';
 import { KT, eq, give, own } from '../inventory/InventorySystem';
 import { INV } from '../inventory/ItemCatalog';
 import { dropHeal, giveRare, rollRare } from '../inventory/LootSystem';
-import { fdir } from '../physics/MovementSystem';
+import { DA, fdir } from '../physics/MovementSystem';
 import { bossDown, inD } from '../world/Dungeon';
 import { hit } from '../world/SpatialGrid';
-import { banner, hud } from '../../ui/hud/HudController';
-
 export function hurt(d, poi) {
   if (store.hurtInvuln > 0) return;
   const raw = d;
@@ -30,27 +26,76 @@ export function hurt(d, poi) {
     const r = Math.max(1, Math.round(raw * .25));
     const m = store.lastHitBy;
     store.lastHitBy = null;
-    burst(m.x, .9, m.z, 6, '#7ad84a', 1.6, 1.6, .3);
+    bus.emit('fx:burst', {
+      x: m.x,
+      y: .9,
+      z: m.z,
+      count: 6,
+      color: '#7ad84a',
+      speed: 1.6,
+      up: 1.6,
+      life: .3
+    });
     mHit(PT, m, r);
   }
   if (store.barrierShield > 0) {
     const a = Math.min(store.barrierShield, d);
     store.barrierShield -= a;
     d -= a;
-    FT(store.playerX, store.playerZ - .3, '-' + a, '#7cc4ff');
-    burst(store.playerX, .9, store.playerZ, 5, '#7cc4ff', 1.8, 1.8, .3);
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ - .3,
+      text: '-' + a,
+      color: '#7cc4ff'
+    });
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: .9,
+      z: store.playerZ,
+      count: 5,
+      color: '#7cc4ff',
+      speed: 1.8,
+      up: 1.8,
+      life: .3
+    });
   }
   if (d > 0) {
     store.hp -= d;
     store.playerHurtSquash = .14;
-    AU.sfx('hurt');
-    if (!RMO) store.shake = Math.min(.5, store.shake + .12 + d * .01);
-    burst(store.playerX, .9, store.playerZ, 6, '#ff5040', 2, 2.2, .35);
-    FT(store.playerX, store.playerZ, '-' + d, '#ff6060');
+    bus.emit('audio:sfx', {
+      id: 'hurt'
+    });
+    bus.emit('fx:shake', { add: .12 + d * .01, max: .5 });
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: .9,
+      z: store.playerZ,
+      count: 6,
+      color: '#ff5040',
+      speed: 2,
+      up: 2.2,
+      life: .35
+    });
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ,
+      text: '-' + d,
+      color: '#ff6060'
+    });
   }
   if (poi) {
-    if (store.poisonImmuneTime > 0) FT(store.playerX, store.playerZ - .6, 'IMUNE', '#c8ffb0');else {
-      if (store.poisonTime <= 0) FT(store.playerX, store.playerZ - .6, 'VENENO', '#9ae05a');
+    if (store.poisonImmuneTime > 0) bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ - .6,
+      text: 'IMUNE',
+      color: '#c8ffb0'
+    });else {
+      if (store.poisonTime <= 0) bus.emit('fx:floatText', {
+        x: store.playerX,
+        z: store.playerZ - .6,
+        text: 'VENENO',
+        color: '#9ae05a'
+      });
       store.poisonTime = Math.max(store.poisonTime, 4);
     }
   }
@@ -73,42 +118,106 @@ export function kill(m) {
     t: 0,
     sy: m.bs ? m.bs.y : m.m.scale.y
   });
-  burst(m.x, .5, m.z, 8, '#e8e0d0', .9, 3.4, .75);
-  AU.sfx(m.el || MT[m.ty].boss ? 'bigdie' : 'die');
-  if (!RMO && (m.el || MT[m.ty].boss)) store.hitstop = Math.max(store.hitstop, .11);
+  bus.emit('fx:burst', {
+    x: m.x,
+    y: .5,
+    z: m.z,
+    count: 8,
+    color: '#e8e0d0',
+    speed: .9,
+    up: 3.4,
+    life: .75
+  });
+  bus.emit('audio:sfx', {
+    id: m.el || MT[m.ty].boss ? 'bigdie' : 'die'
+  });
+  if (m.el || MT[m.ty].boss) bus.emit('fx:hitstop', { duration: .11 });
   const q = MT[m.ty],
     L = m.lv,
     cm = own.crown ? 1.25 : 1,
     g = m.gv || Math.round((q.gd[0] + ri(q.gd[1] - q.gd[0] + 1)) * L * cm * (m.el ? 4 : 1));
-  burst(m.x, .6, m.z, m.el || q.boss ? 28 : 12, m.ac || (q.cv ? '#c8ffb0' : '#ffd0a0'), 3, 3, .6);
+  bus.emit('fx:burst', {
+    x: m.x,
+    y: .6,
+    z: m.z,
+    count: m.el || q.boss ? 28 : 12,
+    color: m.ac || (q.cv ? '#c8ffb0' : '#ffd0a0'),
+    speed: 3,
+    up: 3,
+    life: .6
+  });
   store.gold += g;
-  FT(m.x, m.z, '+' + g + ' G', '#f4c542');
+  bus.emit('fx:floatText', {
+    x: m.x,
+    z: m.z,
+    text: '+' + g + ' G',
+    color: '#f4c542'
+  });
   if (rnd() < q.lc) {
     give(q.lt, 1);
-    burst(m.x, .4, m.z, 6, '#c8ffc8', 1, 2.4, .5);
-    AU.sfx('loot');
-    FT(m.x, m.z - .5, '+' + INV.find(i => i.id == q.lt).n, '#c8ffc8');
+    bus.emit('fx:burst', {
+      x: m.x,
+      y: .4,
+      z: m.z,
+      count: 6,
+      color: '#c8ffc8',
+      speed: 1,
+      up: 2.4,
+      life: .5
+    });
+    bus.emit('audio:sfx', {
+      id: 'loot'
+    });
+    bus.emit('fx:floatText', {
+      x: m.x,
+      z: m.z - .5,
+      text: '+' + INV.find(i => i.id == q.lt).n,
+      color: '#c8ffc8'
+    });
   }
   if (own.vamp && store.hp < store.maxHp) {
     const v = Math.max(2, Math.round(store.maxHp * .03));
     store.hp = Math.min(store.maxHp, store.hp + v);
-    FT(store.playerX, store.playerZ, '+' + v, '#ff7a9a');
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ,
+      text: '+' + v,
+      color: '#ff7a9a'
+    });
   }
   if (rnd() < (m.el ? .45 : q.boss ? .3 : q.rare || .004 * L) + (L > 5 ? .02 * (L - 5) : 0)) giveRare(rollRare((q.boss || m.el ? .3 : 0) + Math.max(0, L - 3) * .04), m.x, m.z);
   if (L >= 4 && rnd() < .05 * (L - 3) + (m.el ? .4 : 0)) {
     give('gem', 1);
-    FT(m.x, m.z - 1, '+Gema Rubra', '#ff7aa8');
+    bus.emit('fx:floatText', {
+      x: m.x,
+      z: m.z - 1,
+      text: '+Gema Rubra',
+      color: '#ff7aa8'
+    });
   }
   {
     const se = q.boss ? 1 + (rnd() < .35 ? 1 : 0) : m.el ? rnd() < .6 ? 1 : 0 : (m.ty == 13 && rnd() < .25 ? 1 : 0) + (L >= 6 && rnd() < .005 ? 1 : 0);
     if (se) {
       give('stE', se);
-      FT(m.x, m.z - 1.5, '+' + se + ' Pedra de Ascensão', '#c89aff');
+      bus.emit('fx:floatText', {
+        x: m.x,
+        z: m.z - 1.5,
+        text: '+' + se + ' Pedra de Ascensão',
+        color: '#c89aff'
+      });
     }
     if (rnd() < (q.boss ? .05 + .015 * L : m.el ? .035 : 0)) {
       give('stL', 1);
-      FT(m.x, m.z - 2, 'PEDRA ASTRAL!', '#ffc850');
-      banner('PEDRA ASTRAL', 'Uma pedra lendária caiu!');
+      bus.emit('fx:floatText', {
+        x: m.x,
+        z: m.z - 2,
+        text: 'PEDRA ASTRAL!',
+        color: '#ffc850'
+      });
+      bus.emit('ui:banner', {
+        title: 'PEDRA ASTRAL',
+        subtitle: 'Uma pedra lendária caiu!'
+      });
     }
   }
   if (rnd() < (m.el || q.boss ? .6 : .07)) dropHeal(m.x, m.z);
@@ -116,11 +225,14 @@ export function kill(m) {
   KT[m.ty] = (KT[m.ty] | 0) + 1;
   if (m.el) {
     store.eliteKills++;
-    banner(m.nm.toUpperCase() + ' DERROTADO', 'Recompensa de elite recebida');
+    bus.emit('ui:banner', {
+      title: m.nm.toUpperCase() + ' DERROTADO',
+      subtitle: 'Recompensa de elite recebida'
+    });
   }
   gainXp(m.xpv || Math.round((q.xp || q.hp * 2 + q.dmg * 3) * L ** 1.15 * cm * (m.el ? 4 : 1)));
   if (q.boss) bossDown(m);
-  hud();
+  bus.emit('ui:refresh', {});
 }
 function pDmg(m, ux, uz) {
   const q = MT[m.ty],
@@ -128,25 +240,54 @@ function pDmg(m, ux, uz) {
     cr = rnd() < (own.rune ? .2 : .05),
     dm = dmgNow() * (cr ? 2 : 1),
     kb = q.boss || q.heavy || m.el ? 1 : w == 'axe' ? 9 : w == 'staff' ? 3 : 7;
-  burst(m.x, .9, m.z, cr ? 10 : 5, cr ? '#ffe066' : w == 'staff' ? '#8ad8ff' : '#ffffff', cr ? 3.2 : 2.4, 2.2, .3);
-  if (w == 'axe') burst(m.x, .15, m.z, 6, '#a8865a', 1.8, 1.2, .35);
+  bus.emit('fx:burst', {
+    x: m.x,
+    y: .9,
+    z: m.z,
+    count: cr ? 10 : 5,
+    color: cr ? '#ffe066' : w == 'staff' ? '#8ad8ff' : '#ffffff',
+    speed: cr ? 3.2 : 2.4,
+    up: 2.2,
+    life: .3
+  });
+  if (w == 'axe') bus.emit('fx:burst', {
+    x: m.x,
+    y: .15,
+    z: m.z,
+    count: 6,
+    color: '#a8865a',
+    speed: 1.8,
+    up: 1.2,
+    life: .35
+  });
   m.hp -= dm;
   m.fl = .15;
   m.sq = .12;
   m.kx = ux * kb;
   m.kz = uz * kb;
-  FT(m.x + (rnd() - .5) * .35, m.z, (cr ? 'CRÍTICO -' : '-') + dm, cr ? '#ffe066' : w == 'staff' ? '#9ad8ff' : '#fff', cr ? 1.45 : 1);
-  if (!RMO) {
-    if (cr) {
-      store.hitstop = Math.max(store.hitstop, .065);
-      store.shake = Math.min(.5, store.shake + .1);
-    } else if (w == 'axe') store.hitstop = Math.max(store.hitstop, .045);
-  }
-  AU.sfx(cr ? 'crit' : w == 'staff' ? 'mhit' : 'hit');
+  bus.emit('fx:floatText', {
+    x: m.x + (rnd() - .5) * .35,
+    z: m.z,
+    text: (cr ? 'CRÍTICO -' : '-') + dm,
+    color: cr ? '#ffe066' : w == 'staff' ? '#9ad8ff' : '#fff',
+    scale: cr ? 1.45 : 1
+  });
+  if (cr) {
+    bus.emit('fx:hitstop', { duration: .065 });
+    bus.emit('fx:shake', { add: .1, max: .5 });
+  } else if (w == 'axe') bus.emit('fx:hitstop', { duration: .045 });
+  bus.emit('audio:sfx', {
+    id: cr ? 'crit' : w == 'staff' ? 'mhit' : 'hit'
+  });
   if (cr && own.brooch && store.hp < store.maxHp) {
     const v = Math.max(1, Math.round(store.maxHp * .05));
     store.hp = Math.min(store.maxHp, store.hp + v);
-    FT(store.playerX, store.playerZ, '+' + v, '#ff7a9a');
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ,
+      text: '+' + v,
+      color: '#ff7a9a'
+    });
   }
   if (m.hp <= 0) {
     kill(m);
@@ -154,10 +295,20 @@ function pDmg(m, ux, uz) {
   }
   if (w == 'axe' && !q.boss && !m.el && rnd() < .2) {
     m.stn = 1;
-    FT(m.x, m.z - .5, 'ATORDOADO', '#ffe066');
+    bus.emit('fx:floatText', {
+      x: m.x,
+      z: m.z - .5,
+      text: 'ATORDOADO',
+      color: '#ffe066'
+    });
   }
   if (w == 'dagger' && rnd() < .15) {
-    if (!(m.bld > 0)) FT(m.x, m.z - .5, 'SANGRANDO', '#ff4060');
+    if (!(m.bld > 0)) bus.emit('fx:floatText', {
+      x: m.x,
+      z: m.z - .5,
+      text: 'SANGRANDO',
+      color: '#ff4060'
+    });
     m.bld = 3;
     m.bdm = Math.max(1, Math.round(dmgNow() * .25));
   }
@@ -180,12 +331,30 @@ function ppjUpd(dt) {
       }
     }
     if (dead) {
-      burst(p.x, .9, p.z, 6, '#8ad8ff', 1.8, 1.8, .3);
+      bus.emit('fx:burst', {
+        x: p.x,
+        y: .9,
+        z: p.z,
+        count: 6,
+        color: '#8ad8ff',
+        speed: 1.8,
+        up: 1.8,
+        life: .3
+      });
       scene.remove(p.m);
       PPJ.splice(i, 1);
     } else {
       p.m.position.set(p.x, .95, p.z);
-      if (rnd() < dt * 25) burst(p.x, .95, p.z, 1, '#bfe8ff', .4, .6, .25);
+      if (rnd() < dt * 25) bus.emit('fx:burst', {
+        x: p.x,
+        y: .95,
+        z: p.z,
+        count: 1,
+        color: '#bfe8ff',
+        speed: .4,
+        up: .6,
+        life: .25
+      });
     }
   }
 }
@@ -197,11 +366,22 @@ export function atk(a) {
     s = Math.sin(a);
   store.playerDir = fdir(c, s);
   if (W.rng) {
-    AU.sfx('cast');
+    bus.emit('audio:sfx', {
+      id: 'cast'
+    });
     store.lungeTime = .08;
     store.lungeX = c;
     store.lungeZ = s;
-    burst(store.playerX, .9, store.playerZ, 8, '#8ad8ff', 1.6, .6, .35);
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: .9,
+      z: store.playerZ,
+      count: 8,
+      color: '#8ad8ff',
+      speed: 1.6,
+      up: .6,
+      life: .35
+    });
     const me = new THREE.Mesh(PJG, ppM);
     me.rotation.y = YAW;
     me.renderOrder = 3;
@@ -216,23 +396,27 @@ export function atk(a) {
       dg: inD,
       m: me
     });
-    burst(store.playerX + c * .6, 1, store.playerZ + s * .6, 6, '#8ad8ff', 1.5, 1.5, .25);
+    bus.emit('fx:burst', {
+      x: store.playerX + c * .6,
+      y: 1,
+      z: store.playerZ + s * .6,
+      count: 6,
+      color: '#8ad8ff',
+      speed: 1.5,
+      up: 1.5,
+      life: .25
+    });
     return;
   }
   {
-    const S = SWT[eq('w')] || SWT.sword;
-    store.swingDuration = S.d;
-    store.swingTime = S.d;
-    sw.material.map = S.t;
-    store.swingFlip = -store.swingFlip;
-    sw.scale.set(S.s, S.s * store.swingFlip, 1);
+    bus.emit('combat:playerSwing', { x: store.playerX + c, z: store.playerZ + s, angle: a, weapon: eq('w') || 'sword' });
     store.lungeTime = .12;
     store.lungeX = c;
     store.lungeZ = s;
-    AU.sfx(eq('w') == 'axe' ? 'axe' : eq('w') == 'dagger' ? 'dagger' : 'swing');
+    bus.emit('audio:sfx', {
+      id: eq('w') == 'axe' ? 'axe' : eq('w') == 'dagger' ? 'dagger' : 'swing'
+    });
   }
-  sw.position.set(store.playerX + c, .06, store.playerZ + s);
-  sw.rotation.z = -a;
   for (const m of MON.slice()) {
     if (!!m.dg !== !!inD) continue;
     const dx = m.x - store.playerX,
@@ -300,22 +484,47 @@ export function gainXp(n) {
   if (store.level >= MAXL) return;
   n = Math.max(1, Math.round(n * (store.restBonusTime > 0 ? 1.1 : 1)));
   store.xp += n;
-  FT(store.playerX, store.playerZ, '+' + n + ' XP', '#9ad0ff');
+  bus.emit('fx:floatText', {
+    x: store.playerX,
+    z: store.playerZ,
+    text: '+' + n + ' XP',
+    color: '#9ad0ff'
+  });
   while (store.level < MAXL && store.xp >= xpNext()) {
     store.xp -= xpNext();
     store.level++;
     store.attrPoints++;
     store.maxHp = calcM();
     store.hp = store.maxHp;
-    FT(store.playerX, store.playerZ - .8, 'NÍVEL ' + store.level + '!', '#ffe066');
-    banner('NÍVEL ' + store.level, '+1 ponto de atributo · inimigos também ficam mais fortes');
-    burst(store.playerX, 1, store.playerZ, 30, '#ffe066', 3.5, 4.5, 1);
+    bus.emit('fx:floatText', {
+      x: store.playerX,
+      z: store.playerZ - .8,
+      text: 'NÍVEL ' + store.level + '!',
+      color: '#ffe066'
+    });
+    bus.emit('ui:banner', {
+      title: 'NÍVEL ' + store.level,
+      subtitle: '+1 ponto de atributo · inimigos também ficam mais fortes'
+    });
+    bus.emit('fx:burst', {
+      x: store.playerX,
+      y: 1,
+      z: store.playerZ,
+      count: 30,
+      color: '#ffe066',
+      speed: 3.5,
+      up: 4.5,
+      life: 1
+    });
   }
   if (store.level >= MAXL) {
     store.xp = 0;
-    banner('NÍVEL MÁXIMO', 'Você alcançou o nível 300');
+    bus.emit('ui:banner', {
+      title: 'NÍVEL MÁXIMO',
+      subtitle: 'Você alcançou o nível 300'
+    });
   }
-  hud();
+  bus.emit('ui:refresh', {});
 }
 
 /** Fase de inicialização (ordem global definida em main.ts). */
@@ -339,4 +548,11 @@ export function boot() {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
+}
+
+/** Ataca na direção em que o jogador está virado. Retorna false se o golpe ainda está em recarga. */
+export function attackFacing() {
+  if (store.attackCooldown > 0 || store.openPanel) return false;
+  atk(Math.atan2(DA[store.playerDir][1], DA[store.playerDir][0]));
+  return true;
 }

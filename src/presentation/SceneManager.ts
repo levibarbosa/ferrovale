@@ -1,31 +1,20 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../core/GameStore';
 import * as THREE from 'three';
-import { JOY, keys } from '../core/InputManager';
-import { ri, rnd } from '../core/Random';
-import { CFG, cfgSave } from '../core/SaveManager';
+import { gameLoop } from '../core/GameLoop';
+import { store } from '../core/GameStore';
+import { rnd } from '../core/Random';
+import { CFG, STORAGE_KEYS, cfgSave, storage } from '../core/SaveManager';
+import { THA } from '../data/world/dungeons.data';
 import { LKF } from '../data/world/lighting.data';
-import { updChunks } from './ChunkRenderer';
-import { pg, pl, plS, plt, psh, ptex } from './EntityRenderer';
+import { WNU, WTU } from './ChunkRenderer';
+import { SHM, pg, pl, plS, plt } from './EntityRenderer';
 import { T2, rep } from './art/PixelCanvas';
-import { AU } from './audio/SynthAudioEngine';
-import { burst } from './feedback/ParticlePool';
-import { PG3, arw } from './world/DungeonBuilder';
-import { GLM } from './world/InteriorBuilder';
-import { NP, glows, keepers, rw, shopRoof, signM } from './world/Village';
-import { worldUpd } from '../simulation/ai/BehaviorRunner';
-import { npcUpd } from '../simulation/ai/NpcBehavior';
-import { spd } from '../simulation/combat/DamageCalculator';
-import { lantOn, own } from '../simulation/inventory/InventorySystem';
-import { shops } from '../simulation/inventory/ItemCatalog';
-import { clickMove, fdir, pblk } from '../simulation/physics/MovementSystem';
-import { CS, DX0, DZ0, inD } from '../simulation/world/Dungeon';
-import { hit } from '../simulation/world/SpatialGrid';
-import { PH } from '../simulation/world/WorldClock';
+import { ambUpd } from './feedback/ParticlePool';
+import { LPM, WGM } from './world/Buildings';
+import { arw } from './world/DungeonBuilder';
+import { inD } from '../simulation/world/Dungeon';
 import { $ } from '../ui/dom';
-import { dgNear, lay } from '../ui/hud/HudController';
-import { talk } from '../ui/panels/DialogBox';
-import { openShop } from '../ui/panels/ShopPanel';
+import { lay } from '../ui/hud/HudController';
 
 export let ROT = 0;
 export let ZM = 1.2;
@@ -222,7 +211,7 @@ export const dsp = o => {
 export function setZoom(d) {
   ZM = Math.round(Math.min(1.8, Math.max(.7, ZM + d)) * 10) / 10;
   try {
-    localStorage.setItem('ferrovale_zoom', ZM);
+    storage.set(STORAGE_KEYS.zoom, String(ZM));
   } catch (e) {}
   resize();
   $('zv').textContent = Math.round(ZM * 100) + '%';
@@ -231,100 +220,9 @@ export let SPC;
 /* loop */
 export const qp = (x, z) => [x, z];
 export let vv;
-export function tick(t) {
-  requestAnimationFrame(tick);
-  const rdt = Math.max(0, Math.min(.05, (t - store.lastFrameTime) / 1000 || 0));
-  store.lastFrameTime = t;
-  const dt = store.openPanel || store.hitstop > 0 ? 0 : rdt;
-  store.hitstop = Math.max(0, store.hitstop - rdt);
-  store.simTimeMs += dt * 1000;
-  let mx = 0,
-    mz = 0,
-    jm = 1;
-  if (!store.openPanel) {
-    mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-    mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-    if (!mx && !mz && JOY.a) {
-      const m = Math.hypot(JOY.x, JOY.y);
-      if (m > .18) {
-        mx = JOY.x;
-        mz = JOY.y;
-        jm = Math.min(1, (m - .18) / .6);
-      }
-    }
-  }
-  if (mx || mz) {
-    const a = mx * COSY + mz * SINY;
-    mz = mz * COSY - mx * SINY;
-    mx = a;
-  }
-  const mv = mx || mz;
-  if (mv) {
-    store.movePath = store.moveTarget = null;
-    const l = Math.hypot(mx, mz),
-      sp = spd() * (store.speedBoostTime > 0 ? 1.6 : 1) * dt * jm,
-      nx = Math.max(store.boundX0, Math.min(store.boundX1, store.playerX + mx / l * sp));
-    if (!hit(nx, store.playerZ) && !pblk(nx, store.playerZ)) store.playerX = nx;
-    const nz = Math.max(store.boundZ0, Math.min(store.boundZ1, store.playerZ + mz / l * sp));
-    if (!hit(store.playerX, nz) && !pblk(store.playerX, nz)) store.playerZ = nz;
-    store.playerDir = fdir(mx, mz);
-    store.playerAnim += dt;
-  } else if (!store.movePath && !store.moveTarget) store.playerAnim = 0;
-  const cm = mv ? 0 : clickMove(dt);
-  store.speedBoostTime = Math.max(0, store.speedBoostTime - dt);
-  updChunks(0);
-  worldUpd(dt, rdt);
-  const f = mv || cm ? (store.playerAnim / (store.speedBoostTime > 0 ? .09 : .13) | 0) % 4 : 0;
-  if ((mv || cm) && (store.footstepTimer -= dt) <= 0) {
-    store.footstepTimer = store.speedBoostTime > 0 ? .13 : .24;
-    AU.sfx('step');
-    burst(store.playerX, .08, store.playerZ + .1, 2, inD ? '#5a5468' : '#8a7a52', .6, .5, .35);
-  }
-  ptex.offset.set(f * .25, 1 - (store.playerDir + 1) * .125);
-  const [sx0, sz0] = qp(store.playerX, store.playerZ),
-    lk = Math.max(0, store.lungeTime) / .12,
-    sx = sx0 + store.lungeX * .2 * lk * lk,
-    sz = sz0 + store.lungeZ * .2 * lk * lk;
-  store.lungeTime -= dt;
-  if (store.playerHurtSquash > 0) {
-    store.playerHurtSquash -= dt;
-    pl.scale.set(1.08, 1.5 * .9, 1);
-  } else pl.scale.set(1, 1.5, 1);
-  pl.position.set(sx, 0, sz);
-  psh.position.set(sx, .03, sz);
-  const lo = !!own.lantern && !!lantOn;
-  pg.visible = lo || !!inD;
-  pg.material.opacity = lo ? .3 : .15;
-  pg.position.set(sx, 1.1, sz + .2);
-  plS.position.copy(pl.position);
-  plt.visible = !!inD;
-  plt.position.set(sx, .045, sz);
-  if (inD && store.dungeon) {
-    if ((store.guideArrowTimer -= dt) <= 0) {
-      store.guideArrowTimer = .4;
-      store.guideArrowGoal = null;
-      let bd2 = 1e9;
-      for (const r of store.dungeon.rooms) if (!r.sn) {
-        const x = DX0 + r.cx * CS + 1,
-          z = DZ0 + r.cy * CS + 1,
-          e = Math.hypot(x - store.playerX, z - store.playerZ);
-        if (e < bd2) {
-          bd2 = e;
-          store.guideArrowGoal = [x, z];
-        }
-      }
-      if (!store.guideArrowGoal) store.guideArrowGoal = store.dungeon.boss ? [store.dungeon.boss.x, store.dungeon.boss.z] : store.dungeon.exitP || null;
-    }
-    const ax = store.guideArrowGoal && store.guideArrowGoal[0] - store.playerX,
-      az = store.guideArrowGoal && store.guideArrowGoal[1] - store.playerZ,
-      ad = store.guideArrowGoal ? Math.hypot(ax, az) : 0;
-    arw.visible = ad > 3 && !store.openPanel;
-    if (arw.visible) {
-      arw.rotation.set(-Math.PI / 2, 0, Math.atan2(-ax, -az));
-      arw.position.set(sx + ax / ad * 1.5, .07, sz + az / ad * 1.5);
-      arw.material.opacity = .5 + .3 * Math.sin(store.simTimeMs / 180);
-    }
-  } else arw.visible = false;
+
+/** Câmera isométrica que segue o jogador com antecipação de movimento e tremor. */
+export function updateCamera(dt) {
   const dv = dt || .016,
     vx = Math.max(-8, Math.min(8, (store.playerX - store.camPrevX) / dv)),
     vz = Math.max(-8, Math.min(8, (store.playerZ - store.camPrevZ) / dv)),
@@ -343,86 +241,17 @@ export function tick(t) {
   cam.position.set(ccx + k1 + SINY * COS * 40, SIN * 40, ccz + k2 + COSY * COS * 40);
   cam.lookAt(ccx + k1, 0, ccz + k2);
   cam.updateMatrixWorld();
-  NP.forEach(n => {
-    if (inD) {
-      n.bb.style.display = 'none';
-      return;
-    }
-    if (!store.openPanel) npcUpd(n, dt);
-    const [x, z] = qp(n.x, n.z);
-    n.m.position.set(x, 0, z);
-    n.s.position.set(x, .03, z);
-    n.t.offset.set(n.f * .25, 1 - (n.dir + 1) * .125);
-    if (n.role == 'guard') {
-      if (!n.lp) {
-        n.lp = new THREE.Mesh(PG3, GLM);
-        n.lp.rotation.y = YAW;
-        n.lp.renderOrder = 3;
-        scene.add(n.lp);
-      }
-      n.lp.visible = store.daylight < .38 && !n.inside;
-      n.lp.position.set(x, 1.1, z + .2);
-    }
-    if (n.bt <= 0 && !n.talking && !n.inside && rnd() < dt * (n.role == 'bard' && PH() == 1 ? .5 : .12)) {
-      const ph = PH();
-      n.bb.textContent = (n.role == 'bard' && ph == 1 ? ['♪ ♫ ♪', '♫ La la...', '♪ Ferrovale ♪'] : n.role == 'guard' && ph == 2 ? ['Tudo tranquilo...', 'Quem vem lá?', '*boceja*'] : ph == 1 ? ['Boa tarde!', 'Que dia longo...', 'Vamos à praça?', 'Ha ha!'] : ['Bom dia!', 'Hmm...', 'Belo dia!', 'Trabalho, trabalho...', '...'])[ri(3)];
-      n.bt = 2.2;
-    }
-    n.bt -= dt;
-    if (n.bt > 0 && !n.talking && !store.openPanel && !n.inside) {
-      vv.set(n.x, 2.7, n.z).project(cam);
-      n.bb.style.left = (vv.x * .5 + .5) * VPW() + 'px';
-      n.bb.style.top = (-vv.y * .5 + .5) * VPH() + 'px';
-      n.bb.style.display = 'block';
-    } else n.bb.style.display = 'none';
-  });
-  let best = null,
-    bd = 9;
-  if (!store.openPanel) {
-    shops.forEach(s => {
-      const nc = Math.max(s.cx - s.hw, Math.min(s.cx + s.hw, store.playerX)),
-        d = Math.hypot(store.playerX - nc, store.playerZ - s.fz);
-      if (d < 2.4 && store.playerZ > s.fz && d < bd) {
-        bd = d;
-        best = {
-          t: '[E] Falar com ' + s.who,
-          act: () => openShop(s)
-        };
-      }
-    });
-    NP.forEach(n => {
-      const d = Math.hypot(store.playerX - n.x, store.playerZ - n.z);
-      if (!n.inside && d < 2 && d < bd) {
-        bd = d;
-        best = {
-          t: (n.shop ? '[E] Negociar com ' : '[E] Conversar com ') + n.name.split(',')[0],
-          act: () => talk(n)
-        };
-      }
-    });
-    const o = dgNear();
-    if (o && o.d < bd) {
-      bd = o.d;
-      best = o;
-    }
-  }
-  store.nearAction = best;
-  const pr = $('prompt');
-  pr.style.display = best ? 'block' : 'none';
-  if (best) pr.textContent = best.t;
-  const tg = Math.abs(store.playerX) < 8 && store.playerZ < 1.8 && store.playerZ > -12 ? .18 : 1;
-  store.shopRoofOpacity += (tg - store.shopRoofOpacity) * (1 - Math.exp(-dt * 6));
-  shopRoof.opacity = signM.opacity = rw.opacity = shopRoof.g2.opacity = store.shopRoofOpacity;
-  shopRoof.depthWrite = rw.depthWrite = shopRoof.g2.depthWrite = store.shopRoofOpacity > .98;
-  keepers.forEach(x => x.offset.x = (store.simTimeMs / 700 | 0) % 2 * .5);
-  glows.forEach((g, i) => g.material.opacity = .18 + .4 * (1 - store.daylight) + .08 * Math.sin(store.simTimeMs / 140 + i * 2) + .04 * Math.sin(store.simTimeMs / 57 + i));
+}
+
+export function render() {
   rd.render(scene, cam);
 }
+
 
 /** Fase de inicialização (ordem global definida em main.ts). */
 export function boot1() {
   try {
-    const z = parseFloat(localStorage.getItem('ferrovale_zoom'));
+    const z = parseFloat(storage.get(STORAGE_KEYS.zoom));
     if (z >= .7 && z <= 1.8) ZM = z;
   } catch (e) {}
   /* configurações: q = qualidade gráfica (0 baixa · 1 média · 2 alta) · mv/sv = volume de música/efeitos · mm/sm = mudo */
@@ -531,4 +360,41 @@ export function boot13() {
   plt.renderOrder = 2;
   plt.visible = false;
   scene.add(plt);
+}
+
+/** Iluminação por hora do dia (ou tema da masmorra), sombras, água, vento e partículas ambientais. */
+export function updateLighting(dt) {
+  const dk = inD ? 0 : Math.max(0, 1 - Math.abs(store.daylight - .38) / .16),
+    LK = litAt(store.clock);
+  amb.intensity = LK.ai;
+  amb.color.setRGB(LK.A[0], LK.A[1], LK.A[2]);
+  sun.color.setRGB(LK.C[0], LK.C[1], LK.C[2]);
+  if (inD && store.dungeon) {
+    const a = THA[store.dungeon.th];
+    amb.color.setRGB(a[0], a[1], a[2]);
+    sun.color.setHex(0xffe9c0);
+  }
+  sun.intensity = inD ? .3 : LK.si;
+  if (inD) amb.intensity = store.dungeon && store.dungeon.ho ? .92 : .62;
+  WGM.opacity = Math.min(.9, store.night) * (CFG.q ? .92 + .08 * Math.sin(gameLoop.simTimeMs * .011) * Math.sin(gameLoop.simTimeMs * .0037) : 1);
+  LPM.opacity = store.night * .42 * (CFG.q ? .9 + .1 * Math.sin(gameLoop.simTimeMs * .013) + .05 * Math.sin(gameLoop.simTimeMs * .041) : 1);
+  scene.background.setRGB(inD ? .02 : LK.B[0], inD ? .02 : LK.B[1], inD ? .04 : LK.B[2]);
+  {
+    const sf = inD ? .8 : .62 + .38 * Math.min(1, LK.si / .5);
+    for (const k in SHM) SHM[k].opacity = +k * sf;
+  }
+  const dl = inD ? store.dungeon && store.dungeon.ho ? .95 : .62 : store.daylight;
+  if (inD) SPC.setRGB(.45 + .5 * dl, .55 + .4 * dl, .85 + .1 * dl);else SPC.setRGB(LK.S[0], LK.S[1], LK.S[2]);
+  WNU.value = Math.min(1, (SPC.r + SPC.g + SPC.b) / 2.85);
+  SWU.value = WTU.value = gameLoop.simTimeMs / 1000;
+  ambUpd(dt);
+  for (let i = FLM.length - 1; i >= 0; i--) {
+    const f = FLM[i];
+    if (!f.parent || !f.parent.parent) {
+      FLM.splice(i, 1);
+      continue;
+    }
+    if (dt) f.scale.set(1, 1 + .2 * Math.sin(gameLoop.simTimeMs * .018 + i * 1.7) + .08 * Math.sin(gameLoop.simTimeMs * .047 + i), 1);
+  }
+  SMAT.forEach(m => m.color.copy(SPC));
 }

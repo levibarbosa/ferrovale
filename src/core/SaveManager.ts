@@ -1,128 +1,159 @@
-// @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from './GameStore';
-import { dress } from '../presentation/EntityRenderer';
-import { mkRefresh } from '../presentation/world/Buildings';
-import { MER } from '../simulation/ai/AllySystem';
-import { calcM } from '../simulation/combat/DamageCalculator';
-import { EQ, EV, HB, HBX, KT, PEND, SEEN, autoEq, own, st, up } from '../simulation/inventory/InventorySystem';
-import { INV } from '../simulation/inventory/ItemCatalog';
-import { SEED0 } from '../simulation/world/ChunkGenerator';
-import { CLRC, HOUSES, HST } from '../simulation/world/Housing';
-import { USED } from '../simulation/world/WorldEvents';
-import { hud } from '../ui/hud/HudController';
+/**
+ * [CAMADA 1] Persistência: armazenamento seguro, configurações e save versionado.
+ *
+ * O SaveManager não conhece o conteúdo do jogo. Quem conhece é o *provider* registrado pela
+ * simulação (`simulation/persistence/SaveGame.ts`), que sabe tirar e aplicar um snapshot.
+ * Aqui ficam: chaves de armazenamento, versão do esquema e migrações.
+ */
 
-export let CFG;
-export const cfgSave = () => {
-  try {
-    localStorage.setItem('ferrovale_cfg', JSON.stringify(CFG));
-  } catch (e) {}
-};
-export let SVD = null;
-export const SVK = 'ferrovale_save_v1';
-export function save() {
-  try {
-    localStorage.setItem(SVK, JSON.stringify({
-      gold: store.gold,
-      own,
-      lvl: store.level,
-      xp: store.xp,
-      pts: store.attrPoints,
-      st,
-      up,
-      clr: store.dungeonsCleared,
-      kills: store.kills,
-      elk: store.eliteKills,
-      kt: KT,
-      seen: [...SEEN],
-      hp: store.hp,
-      seed: SEED0,
-      used: [...USED],
-      eq: EQ,
-      ev: EV,
-      hb: HB,
-      hst: HST,
-      base: store.baseHouseKey,
-      pt: store.playTime,
-      ck: store.clock,
-      cc: (() => {
-        for (const k in CLRC) if (store.playTime - CLRC[k] > 400) delete CLRC[k];
-        return CLRC;
-      })(),
-      mer: MER.map(c => ({
-        ci: c.ci,
-        n: c.n,
-        w: c.w,
-        a: c.a
-      })),
-      hbx: [...HBX],
-      pd: PEND
-    }));
-  } catch (e) {}
-}
+export const STORAGE_KEYS = {
+  /** o nome mantém o sufixo v1 para continuar lendo os saves já existentes nos navegadores */
+  save: 'ferrovale_save_v1',
+  settings: 'ferrovale_cfg',
+  zoom: 'ferrovale_zoom',
+  fullscreen: 'ferrovale_fs',
+} as const;
 
-/** Fase de inicialização (ordem global definida em main.ts). */
-export function boot1() {
-  CFG = {
-    q: matchMedia('(pointer:coarse)').matches ? 1 : 2,
-    mv: .5,
-    sv: .7,
-    mm: 0,
-    sm: 0,
-    mmz: 1,
-    uiz: 1,
-    joy: matchMedia('(pointer:coarse)').matches ? 1 : 0
-  };
-  try {
-    const c = JSON.parse(localStorage.getItem('ferrovale_cfg') || 'null');
-    if (c) for (const k in CFG) if (typeof c[k] == 'number') CFG[k] = c[k];
-  } catch (e) {}
-  CFG.q = Math.max(0, Math.min(2, CFG.q | 0));
-}
+/** Versão atual do esquema do save. Incremente e adicione uma migração ao mudar o formato. */
+export const SAVE_SCHEMA_VERSION = 2;
 
-/** Fase de inicialização (ordem global definida em main.ts). */
-export function boot2() {
-  try {
-    SVD = JSON.parse(localStorage.getItem('ferrovale_save_v1') || 'null');
-  } catch (e) {}
-  /* a seed salva já é o SEED0 final: usar como está (antes somava +1 a cada carregamento e o mundo mudava) */
-}
-
-/** Fase de inicialização (ordem global definida em main.ts). */
-export function boot3() {
-  try {
-    const d = JSON.parse(localStorage.getItem(SVK) || 'null');
-    if (d) {
-      store.gold = d.gold;
-      Object.assign(own, d.own);
-      store.level = d.lvl;
-      store.xp = d.xp;
-      store.attrPoints = d.pts;
-      Object.assign(st, d.st);
-      Object.assign(up, d.up);
-      Object.assign(EQ, d.eq || {});
-      Object.assign(EV, d.ev || {});
-      store.savedMercs = d.mer || [];
-      Object.assign(HST, d.hst || {});
-      store.baseHouseKey = d.base && HST[d.base] ? d.base : null;
-      store.playTime = d.pt || 0;
-      if (d.ck) store.clock = d.ck;
-      Object.assign(CLRC, d.cc || {});
-      HOUSES.forEach(mkRefresh);
-      (d.hbx || []).forEach(x => HBX.add(x));
-      if (Array.isArray(d.hb)) d.hb.slice(0, 10).forEach((x, i) => HB[i] = x || null);
-      autoEq();
-      for (const k in d.pd || {}) if (d.pd[k] > 0 && (k == 'hstone' || INV.some(i => i.id == k))) PEND[k] = d.pd[k] | 0;
-      store.dungeonsCleared = d.clr | 0;
-      store.kills = d.kills | 0;
-      store.eliteKills = d.elk | 0;
-      Object.assign(KT, d.kt || {});
-      (d.seen || []).forEach(x => SEEN.add(x));
-      store.ownedSnapshot = null;
-      store.maxHp = calcM();
-      store.hp = Math.max(1, Math.min(d.hp || store.maxHp, store.maxHp));
-      dress();
-      hud();
+/** localStorage com try/catch (modo privado, cota cheia, iframes sem armazenamento...). */
+export const storage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
     }
-  } catch (e) {}
-  /* dungeons */
+  },
+  set(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* sem armazenamento: o jogo continua, só não persiste */
+    }
+  },
+  remove(key: string): void {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* idem */
+    }
+  },
+  getJSON<T>(key: string): T | null {
+    const raw = this.get(key);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  },
+};
+
+// ——— configurações ———
+
+/** q = qualidade gráfica (0 baixa · 1 média · 2 alta) · mv/sv = volume de música/efeitos · mm/sm = mudo */
+export interface Settings {
+  q: number;
+  mv: number;
+  sv: number;
+  mm: number;
+  sm: number;
+  /** zoom do minimapa (índice) */
+  mmz: number;
+  /** escala da interface (índice em UI_SCALES) */
+  uiz: number;
+  /** joystick virtual ligado */
+  joy: number;
+}
+
+const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+
+/** Configurações vigentes (objeto mutável compartilhado; salve com `saveSettings`). */
+export const CFG: Settings = { q: 2, mv: 0.5, sv: 0.7, mm: 0, sm: 0, mmz: 1, uiz: 1, joy: 0 };
+
+export function loadSettings(): Settings {
+  Object.assign(CFG, { q: coarse() ? 1 : 2, mv: 0.5, sv: 0.7, mm: 0, sm: 0, mmz: 1, uiz: 1, joy: coarse() ? 1 : 0 });
+  const saved = storage.getJSON<Partial<Settings>>(STORAGE_KEYS.settings);
+  if (saved) for (const k of Object.keys(CFG) as (keyof Settings)[]) if (typeof saved[k] == 'number') CFG[k] = saved[k]!;
+  CFG.q = Math.max(0, Math.min(2, CFG.q | 0));
+  return CFG;
+}
+
+export function saveSettings(): void {
+  storage.set(STORAGE_KEYS.settings, JSON.stringify(CFG));
+}
+
+/** @deprecated nome legado; use `saveSettings`. */
+export const cfgSave = saveSettings;
+
+// ——— save do jogo ———
+
+/** Tudo que um save precisa ter para ser reconhecido; o resto é do provider. */
+export interface SaveEnvelope {
+  /** versão do esquema (ausente nos saves v1) */
+  sv?: number;
+  [field: string]: unknown;
+}
+
+export interface SaveProvider<T extends SaveEnvelope = SaveEnvelope> {
+  snapshot(): T;
+  restore(data: T): void;
+}
+
+/** Migrações em ordem: a de índice i leva da versão i+1 para i+2. */
+const MIGRATIONS: ((d: SaveEnvelope) => SaveEnvelope)[] = [
+  // v1 → v2: mesmo conteúdo; passa a registrar a versão do esquema.
+  (d) => ({ ...d, sv: 2 }),
+];
+
+export function migrate(data: SaveEnvelope): SaveEnvelope {
+  let d = data;
+  for (let v = d.sv ?? 1; v < SAVE_SCHEMA_VERSION; v++) d = MIGRATIONS[v - 1](d);
+  return d;
+}
+
+let provider: SaveProvider<any> | null = null;
+/** bloqueia gravações (ex.: depois de "novo jogo", até recarregar a página) */
+let locked = false;
+
+export function registerSaveProvider<T extends SaveEnvelope>(p: SaveProvider<T>): void {
+  provider = p;
+}
+
+/** Lê o save bruto (já migrado) sem aplicá-lo — usado cedo no boot para a seed do mundo. */
+export function readSave<T extends SaveEnvelope = SaveEnvelope>(): T | null {
+  const d = storage.getJSON<SaveEnvelope>(STORAGE_KEYS.save);
+  return d && typeof d == 'object' ? (migrate(d) as T) : null;
+}
+
+/** Grava o estado atual do jogo. Erros do provider não derrubam o jogo. */
+export function save(): void {
+  if (!provider || locked) return;
+  try {
+    storage.set(STORAGE_KEYS.save, JSON.stringify({ ...provider.snapshot(), sv: SAVE_SCHEMA_VERSION }));
+  } catch (err) {
+    console.warn('[SaveManager] falha ao salvar', err);
+  }
+}
+
+/** Aplica o save existente, se houver. Retorna true se algo foi carregado. */
+export function loadGame(): boolean {
+  if (!provider) return false;
+  const d = readSave();
+  if (!d) return false;
+  try {
+    provider.restore(d);
+    return true;
+  } catch (err) {
+    console.warn('[SaveManager] save inválido ignorado', err);
+    return false;
+  }
+}
+
+/** Apaga o save e impede novas gravações nesta sessão (usado por "novo jogo" antes do reload). */
+export function wipeSave(): void {
+  storage.remove(STORAGE_KEYS.save);
+  locked = true;
 }

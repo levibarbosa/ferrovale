@@ -1,6 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { gameLoop } from '../../core/GameLoop';
+import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { RPAL, sk } from '../../data/world/npcs.data';
 import { mkNPC, sh } from '../EntityRenderer';
@@ -339,4 +340,14 @@ export function boot7() {
     };
     NP.push(n);
   }
+}
+
+/** Animações fixas da vila: telhado da forja transparente, ferreiro, brilho dos lampiões. */
+export function updateVillage(dt) {
+  const tg = Math.abs(store.playerX) < 8 && store.playerZ < 1.8 && store.playerZ > -12 ? .18 : 1;
+  store.shopRoofOpacity += (tg - store.shopRoofOpacity) * (1 - Math.exp(-dt * 6));
+  shopRoof.opacity = signM.opacity = rw.opacity = shopRoof.g2.opacity = store.shopRoofOpacity;
+  shopRoof.depthWrite = rw.depthWrite = shopRoof.g2.depthWrite = store.shopRoofOpacity > .98;
+  keepers.forEach(x => x.offset.x = (gameLoop.simTimeMs / 700 | 0) % 2 * .5);
+  glows.forEach((g, i) => g.material.opacity = .18 + .4 * (1 - store.daylight) + .08 * Math.sin(gameLoop.simTimeMs / 140 + i * 2) + .04 * Math.sin(gameLoop.simTimeMs / 57 + i));
 }

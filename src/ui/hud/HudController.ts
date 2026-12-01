@@ -1,8 +1,10 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
+import { gameLoop } from '../../core/GameLoop';
 import { store } from '../../core/GameStore';
 import { TOUCH } from '../../core/InputManager';
 import { rnd } from '../../core/Random';
-import { CFG, save } from '../../core/SaveManager';
+import { CFG, STORAGE_KEYS, save, storage } from '../../core/SaveManager';
 import { MT } from '../../data/enemies/forest-mobs.data';
 import { SL } from '../../data/items/armor.data';
 import { HBOK } from '../../data/items/consumables.data';
@@ -14,15 +16,21 @@ import { AU } from '../../presentation/audio/SynthAudioEngine';
 import { burst, partUpd } from '../../presentation/feedback/ParticlePool';
 import { pgm, slm, tfill, tgm, tring } from '../../presentation/world/DungeonBuilder';
 import { DLM, IWM } from '../../presentation/world/InteriorBuilder';
+import { NP } from '../../presentation/world/Village';
 import { SUM } from '../../simulation/ai/AllySystem';
 import { MON } from '../../simulation/ai/BehaviorRunner';
+import { MAXL, xpNext } from '../../simulation/combat/DamageCalculator';
 import { HB, HBN, HBX, NEWI, USE, autoEq, cnt, eq, lantOn, own, pullPend, trackNew, useById, useItem } from '../../simulation/inventory/InventorySystem';
-import { INV, RARE } from '../../simulation/inventory/ItemCatalog';
+import { INV, RARE, shops } from '../../simulation/inventory/ItemCatalog';
 import { CAVES, CS, DX0, DZ0, caveClr, enterDungeon, exitD, inD, openChest } from '../../simulation/world/Dungeon';
 import { HOUSES, HST, houseOpen } from '../../simulation/world/Housing';
 import { ALT, WCH, openW, useAlt } from '../../simulation/world/WorldEvents';
 import { $ } from '../dom';
+import { drawMM } from './Minimap';
 import { bagDraw, bagOpen } from '../inventory/BackpackGrid';
+import { chrDraw } from '../panels/CharacterPanel';
+import { talk } from '../panels/DialogBox';
+import { drawShop, openShop, say } from '../panels/ShopPanel';
 
 export const UIZ = [.85, 1, 1.15, 1.3];
 export const uiApply = L => {
@@ -65,7 +73,7 @@ export function fsTog() {
     fsOn();
   }
   try {
-    localStorage.setItem('ferrovale_fs', FSP ? '1' : '0');
+    storage.set(STORAGE_KEYS.fullscreen, FSP ? '1' : '0');
   } catch (e) {}
 }
 let fsA = 0;
@@ -193,7 +201,7 @@ let lD = 0;
 let lSts = '';
 export function uiUpd(dt, sdt) {
   const B = inD && store.dungeon && store.dungeon.boss && Math.hypot(store.dungeon.boss.x - store.playerX, store.dungeon.boss.z - store.playerZ) < 15 && store.dungeon.boss || !inD && MON.find(m => m.el && Math.hypot(m.x - store.playerX, m.z - store.playerZ) < 16),
-    tn = store.simTimeMs;
+    tn = gameLoop.simTimeMs;
   AU.ctx(B, dt);
   $('boss').style.display = B ? 'block' : 'none';
   document.body.classList.toggle('bs', !!B);
@@ -209,7 +217,7 @@ export function uiUpd(dt, sdt) {
     if (tring.visible) {
       tring.position.set(B.x, .065, B.z);
       tring.scale.set(R2, R2, 1);
-      tring.material.opacity = .55 + .35 * Math.sin(store.simTimeMs * .03);
+      tring.material.opacity = .55 + .35 * Math.sin(gameLoop.simTimeMs * .03);
       tfill.position.set(B.x, .06, B.z);
       tfill.scale.set(R2 * ch, R2 * ch, 1);
     }
@@ -287,7 +295,7 @@ export function boot1() {
 /** Fase de inicialização (ordem global definida em main.ts). */
 export function boot2() {
   try {
-    FSP = localStorage.getItem('ferrovale_fs') !== '0';
+    FSP = storage.get(STORAGE_KEYS.fullscreen) !== '0';
   } catch (e) {}
   $('bFs').onclick = fsTog;
   addEventListener('pointerdown', fsAuto);
@@ -398,3 +406,64 @@ export const HUD_TEMPLATE = `<div id="vig"></div>
 
 /** Marcação estática deste componente (montada por ui/layout.ts). */
 export const FADE_TEMPLATE = `<div id="fade"></div>`;
+
+/** Escolhe a interação mais próxima ([E] ...) e atualiza o aviso no rodapé. */
+export function updateInteractionPrompt() {
+  let best = null,
+    bd = 9;
+  if (!store.openPanel) {
+    shops.forEach(s => {
+      const nc = Math.max(s.cx - s.hw, Math.min(s.cx + s.hw, store.playerX)),
+        d = Math.hypot(store.playerX - nc, store.playerZ - s.fz);
+      if (d < 2.4 && store.playerZ > s.fz && d < bd) {
+        bd = d;
+        best = {
+          t: '[E] Falar com ' + s.who,
+          act: () => openShop(s)
+        };
+      }
+    });
+    NP.forEach(n => {
+      const d = Math.hypot(store.playerX - n.x, store.playerZ - n.z);
+      if (!n.inside && d < 2 && d < bd) {
+        bd = d;
+        best = {
+          t: (n.shop ? '[E] Negociar com ' : '[E] Conversar com ') + n.name.split(',')[0],
+          act: () => talk(n)
+        };
+      }
+    });
+    const o = dgNear();
+    if (o && o.d < bd) {
+      bd = o.d;
+      best = o;
+    }
+  }
+  store.nearAction = best;
+  const pr = $('prompt');
+  pr.style.display = best ? 'block' : 'none';
+  if (best) pr.textContent = best.t;
+}
+
+/** HUD por quadro: status, chefe, minimapa e barras de vida/escudo/XP. */
+export function updateHud(dt, rdt) {
+  uiUpd(rdt, dt);
+  if ((store.minimapTimer -= rdt) <= 0) {
+    store.minimapTimer = .25;
+    drawMM();
+  }
+  $('hpf').style.width = Math.max(0, store.hp / store.maxHp * 100) + '%';
+  $('shf').style.width = Math.min(100, store.barrierShield / store.maxHp * 100) + '%';
+  $('hpt').textContent = Math.max(0, Math.ceil(store.hp)) + '/' + store.maxHp;
+  $('xpf').style.width = (store.level >= MAXL ? 100 : Math.min(100, store.xp / xpNext() * 100)) + '%';
+}
+
+/** Liga a UI aos eventos emitidos pela simulação. */
+export function installHudListeners() {
+  bus.on('ui:toast', p => toast(p.text, p.color));
+  bus.on('ui:banner', p => banner(p.title, p.subtitle));
+  bus.on('ui:refresh', () => hud());
+  bus.on('ui:shopSay', p => say(p.text));
+  bus.on('ui:fade', () => fade());
+  bus.on('ui:panelRefresh', p => (p.panel == 'character' ? chrDraw() : p.panel == 'bag' ? bagDraw() : drawShop()));
+}

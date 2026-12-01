@@ -1,6 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { gameLoop } from '../../core/GameLoop';
+import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { BOSS } from '../../data/enemies/forest-mobs.data';
 import { THL } from '../../data/world/dungeons.data';
@@ -11,7 +12,7 @@ import { G, R, T2, art, mk, rep, tile, tx } from '../art/PixelCanvas';
 import { crystalC, mush2, mushC, skullC } from '../art/Sprites';
 import { barrelC, boulderC, candle3, cart3, chest3, coffin3, crateC, crystal3, glowC, lampC, oreRC, stal3, topTex, urn3 } from './Props3D';
 import { mkMon, pickT } from '../../simulation/ai/BehaviorRunner';
-import { CS, DX0, DZ0, mkChest } from '../../simulation/world/Dungeon';
+import { CS, DX0, DZ0, inD, mkChest } from '../../simulation/world/Dungeon';
 import { addWG, dwalls, hit } from '../../simulation/world/SpatialGrid';
 
 export let chestC;
@@ -725,4 +726,34 @@ export function boot2() {
     transparent: true,
     depthWrite: false
   }));
+}
+
+/** Seta no chão apontando para salas ainda não exploradas (ou chefe/portal). */
+export function updateGuideArrow(dt, sx, sz) {
+  if (inD && store.dungeon) {
+    if ((store.guideArrowTimer -= dt) <= 0) {
+      store.guideArrowTimer = .4;
+      store.guideArrowGoal = null;
+      let bd2 = 1e9;
+      for (const r of store.dungeon.rooms) if (!r.sn) {
+        const x = DX0 + r.cx * CS + 1,
+          z = DZ0 + r.cy * CS + 1,
+          e = Math.hypot(x - store.playerX, z - store.playerZ);
+        if (e < bd2) {
+          bd2 = e;
+          store.guideArrowGoal = [x, z];
+        }
+      }
+      if (!store.guideArrowGoal) store.guideArrowGoal = store.dungeon.boss ? [store.dungeon.boss.x, store.dungeon.boss.z] : store.dungeon.exitP || null;
+    }
+    const ax = store.guideArrowGoal && store.guideArrowGoal[0] - store.playerX,
+      az = store.guideArrowGoal && store.guideArrowGoal[1] - store.playerZ,
+      ad = store.guideArrowGoal ? Math.hypot(ax, az) : 0;
+    arw.visible = ad > 3 && !store.openPanel;
+    if (arw.visible) {
+      arw.rotation.set(-Math.PI / 2, 0, Math.atan2(-ax, -az));
+      arw.position.set(sx + ax / ad * 1.5, .07, sz + az / ad * 1.5);
+      arw.material.opacity = .5 + .3 * Math.sin(gameLoop.simTimeMs / 180);
+    }
+  } else arw.visible = false;
 }

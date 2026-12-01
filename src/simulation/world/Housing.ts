@@ -1,12 +1,10 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { save } from '../../core/SaveManager';
 import { HCAP, HUP } from '../../data/world/housing.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
-import { dress } from '../../presentation/EntityRenderer';
 import { bflagC, flagC, hpkC, saleC } from '../../presentation/art/Sprites';
-import { burst } from '../../presentation/feedback/ParticlePool';
-import { mkRefresh } from '../../presentation/world/Buildings';
 import { PREFN } from '../../presentation/world/Village';
 import { MER, mMhp, mercTp } from '../ai/AllySystem';
 import { clearPJ } from '../combat/CombatSystem';
@@ -15,9 +13,7 @@ import { INV, RARE } from '../inventory/ItemCatalog';
 import { stop } from '../physics/MovementSystem';
 import { enterInterior, exitD, inD } from './Dungeon';
 import { $ } from '../../ui/dom';
-import { banner, fade, hud, toast } from '../../ui/hud/HudController';
-import { close, openShop, say } from '../../ui/panels/ShopPanel';
-
+import { close, openShop } from '../../ui/panels/ShopPanel';
 export const HOUSES = [];
 export const HST = {};
 export const CLRC = {};
@@ -27,13 +23,15 @@ export function baseSpot() {
 }
 export function travelTo(H, cost) {
   if (cost && store.gold < cost) {
-    say('Faltam moedas para a viagem.');
+    bus.emit('ui:shopSay', {
+      text: 'Faltam moedas para a viagem.'
+    });
     return;
   }
   store.gold -= cost || 0;
   if (store.openPanel) close();
   if (inD) exitD();
-  fade();
+  bus.emit('ui:fade', {});
   clearPJ();
   stop();
   store.playerX = H.x;
@@ -45,16 +43,23 @@ export function travelTo(H, cost) {
   store.camLookX = store.camLookZ = 0;
   updChunks(1);
   mercTp();
-  toast('Você chegou a ' + H.n, '#f4c542');
-  hud();
+  bus.emit('ui:toast', {
+    text: 'Você chegou a ' + H.n,
+    color: '#f4c542'
+  });
+  bus.emit('ui:refresh', {});
   save();
 }
 const trCost = H => Math.round(15 + Math.hypot(H.x - store.playerX, H.z - store.playerZ) * .35);
 function buyHouse(h) {
   if (HST[h.k]) return;
   if (store.gold < h.price) {
-    say('Faltam ' + (h.price - store.gold) + ' G para esta casa.');
-    toast('Ouro insuficiente!');
+    bus.emit('ui:shopSay', {
+      text: 'Faltam ' + (h.price - store.gold) + ' G para esta casa.'
+    });
+    bus.emit('ui:toast', {
+      text: 'Ouro insuficiente!'
+    });
     return;
   }
   store.gold -= h.price;
@@ -67,11 +72,23 @@ function buyHouse(h) {
     g: store.playTime
   };
   if (!store.baseHouseKey) store.baseHouseKey = h.k;
-  HOUSES.forEach(mkRefresh);
+  bus.emit('world:housesChanged', {});
   close();
-  banner('CASA COMPRADA', h.n + (store.baseHouseKey == h.k ? ' · agora é sua base' : ''));
-  burst(h.dx, 1, h.dz, 30, '#f4c542', 3, 4, 1);
-  hud();
+  bus.emit('ui:banner', {
+    title: 'CASA COMPRADA',
+    subtitle: h.n + (store.baseHouseKey == h.k ? ' · agora é sua base' : '')
+  });
+  bus.emit('fx:burst', {
+    x: h.dx,
+    y: 1,
+    z: h.dz,
+    count: 30,
+    color: '#f4c542',
+    speed: 3,
+    up: 4,
+    life: 1
+  });
+  bus.emit('ui:refresh', {});
   save();
 }
 let hmode = 0;
@@ -90,7 +107,10 @@ function harvest(H) {
     H.st[k] = (H.st[k] | 0) + add[k];
     t.push(add[k] + ' ' + INV.find(i => i.id == k).n);
   }
-  toast('Horta: ' + t.join(', ') + ' no baú', '#9ae05a');
+  bus.emit('ui:toast', {
+    text: 'Horta: ' + t.join(', ') + ' no baú',
+    color: '#9ae05a'
+  });
 }
 export function houseOpen(h) {
   if (inD) return;
@@ -157,9 +177,12 @@ export function doRest(H) {
   });
   store.clock = Math.floor(store.clock) + 1.12;
   if (H && H.lv >= 2) store.restBonusTime = 300;
-  fade();
-  toast('Você dormiu e acordou de manhã', '#9ad0ff');
-  hud();
+  bus.emit('ui:fade', {});
+  bus.emit('ui:toast', {
+    text: 'Você dormiu e acordou de manhã',
+    color: '#9ad0ff'
+  });
+  bus.emit('ui:refresh', {});
   save();
 }
 function houseCust(k) {
@@ -184,8 +207,10 @@ function houseCust(k) {
           const q = own[i.id];
           H.st[i.id] = (H.st[i.id] | 0) + q;
           delete own[i.id];
-          dress();
-          say(i.n + ' guardado.');
+          bus.emit('player:appearanceChanged', {});
+          bus.emit('ui:shopSay', {
+            text: i.n + ' guardado.'
+          });
         }
       }));
       if (hmode == 2) return Object.keys(H.st).filter(id => H.st[id] > 0).map(id => {
@@ -204,8 +229,10 @@ function houseCust(k) {
             own[id] = (own[id] | 0) + H.st[id];
             delete H.st[id];
             eqOnGet(id);
-            dress();
-            say(i.n + ' retirado.');
+            bus.emit('player:appearanceChanged', {});
+            bus.emit('ui:shopSay', {
+              text: i.n + ' retirado.'
+            });
           }
         };
       });
@@ -225,8 +252,10 @@ function houseCust(k) {
         p: store.baseHouseKey == k ? '✔' : '',
         act() {
           store.baseHouseKey = k;
-          HOUSES.forEach(mkRefresh);
-          say('Agora esta é sua base.');
+          bus.emit('world:housesChanged', {});
+          bus.emit('ui:shopSay', {
+            text: 'Agora esta é sua base.'
+          });
         }
       }];
       const u = HUP[H.lv];
@@ -248,7 +277,10 @@ function houseCust(k) {
           if (H.lv >= 3 && !own.hstone && !PEND.hstone) give('hstone', 1);
           $('sn').textContent = H.n.toUpperCase() + ' · NV ' + H.lv;
           if (inD && store.dungeon && store.dungeon.ho && store.dungeon.k == k) store.dungeon.lvUp = 1;
-          banner('CASA MELHORADA', H.n + ' · Nv ' + H.lv);
+          bus.emit('ui:banner', {
+            title: 'CASA MELHORADA',
+            subtitle: H.n + ' · Nv ' + H.lv
+          });
         }
       });
       for (const k2 in HST) if (k2 != k) {
@@ -281,7 +313,9 @@ const PREFC = {
       u: (store.baseHouseKey == h.k ? bflagC : flagC).toDataURL(),
       p: '✔',
       act() {
-        say('Esta casa já é sua.');
+        bus.emit('ui:shopSay', {
+          text: 'Esta casa já é sua.'
+        });
       }
     } : {
       n: 'Comprar ' + h.n,
@@ -315,7 +349,9 @@ const PREFC = {
       u: hpkC.toDataURL(),
       p: '',
       act() {
-        say('Fique de olho no radar: o ponto amarelo é o mercador.');
+        bus.emit('ui:shopSay', {
+          text: 'Fique de olho no radar: o ponto amarelo é o mercador.'
+        });
       }
     });
     R.push({
@@ -324,7 +360,9 @@ const PREFC = {
       u: saleC.toDataURL(),
       p: '',
       act() {
-        say('Quanto mais longe, mais cara a casa.');
+        bus.emit('ui:shopSay', {
+          text: 'Quanto mais longe, mais cara a casa.'
+        });
       }
     });
     return R;

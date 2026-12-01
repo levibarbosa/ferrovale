@@ -1,6 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { store } from '../../core/GameStore';
 import { mkm, sh } from '../EntityRenderer';
 import { PPU, TILT, YAW, box, flat, lam, scene, spr } from '../SceneManager';
 import { G, R, T2, mk, tx } from '../art/PixelCanvas';

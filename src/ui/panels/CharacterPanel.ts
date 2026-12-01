@@ -1,7 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { keys } from '../../core/InputManager';
-import { SVK } from '../../core/SaveManager';
+import { wipeSave } from '../../core/SaveManager';
 import { SL } from '../../data/items/armor.data';
 import { MCL } from '../../data/world/mercenaries.data';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
@@ -89,7 +89,7 @@ export function boot() {
       return;
     }
     try {
-      localStorage.removeItem(SVK);
+      wipeSave();
     } catch (e) {}
     store.autosaveTimer = 1e9;
     location.reload();

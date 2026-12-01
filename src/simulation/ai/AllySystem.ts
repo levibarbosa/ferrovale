@@ -1,6 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { bus } from '../../core/EventBus';
+import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
 import { MT } from '../../data/enemies/forest-mobs.data';
@@ -9,7 +10,6 @@ import { rmSp, sh } from '../../presentation/EntityRenderer';
 import { YAW, scene, spr } from '../../presentation/SceneManager';
 import { sheet } from '../../presentation/art/CharacterSprites';
 import { T2 } from '../../presentation/art/PixelCanvas';
-import { FT, burst } from '../../presentation/feedback/ParticlePool';
 import { glowC } from '../../presentation/world/Props3D';
 import { MON } from './BehaviorRunner';
 import { PJG, kill } from '../combat/CombatSystem';
@@ -19,10 +19,6 @@ import { DA, fdir, findPath, fp, freeNear, los, mvTo, sdir, steer } from '../phy
 import { inD } from '../world/Dungeon';
 import { hit } from '../world/SpatialGrid';
 import { $ } from '../../ui/dom';
-import { banner, hud, toast } from '../../ui/hud/HudController';
-import { chrDraw } from '../../ui/panels/CharacterPanel';
-import { drawShop, say } from '../../ui/panels/ShopPanel';
-
 export const SUM = [];
 export function summonSk() {
   const [x, z] = freeNear(store.playerX + (rnd() - .5) * 2, store.playerZ + 1, 2),
@@ -47,14 +43,36 @@ export function summonSk() {
     };
   S.hp = S.mhp;
   SUM.push(S);
-  burst(x, .6, z, 22, '#b070ff', 2, 2.6, .7);
-  FT(x, z, 'ESQUELETO!', '#d8d0ff');
-  toast('Um esqueleto aliado se ergue por 30s', '#d8d0ff');
+  bus.emit('fx:burst', {
+    x: x,
+    y: .6,
+    z: z,
+    count: 22,
+    color: '#b070ff',
+    speed: 2,
+    up: 2.6,
+    life: .7
+  });
+  bus.emit('fx:floatText', {
+    x: x,
+    z: z,
+    text: 'ESQUELETO!',
+    color: '#d8d0ff'
+  });
+  bus.emit('ui:toast', {
+    text: 'Um esqueleto aliado se ergue por 30s',
+    color: '#d8d0ff'
+  });
 }
 export function sumHurt(S, v) {
   if (S.ko) return;
   S.hp -= v;
-  FT(S.x, S.z, '-' + v, '#d8d0c8');
+  bus.emit('fx:floatText', {
+    x: S.x,
+    z: S.z,
+    text: '-' + v,
+    color: '#d8d0c8'
+  });
 }
 export function sumUpd(dt) {
   for (let i = SUM.length - 1; i >= 0; i--) {
@@ -62,7 +80,16 @@ export function sumUpd(dt) {
     S.t -= dt;
     if (S.t <= 0 || S.hp <= 0 || !!S.dg !== !!inD) {
       S.ko = 1;
-      burst(S.x, .8, S.z, 14, '#d8d8c8', 2, 2.5, .6);
+      bus.emit('fx:burst', {
+        x: S.x,
+        y: .8,
+        z: S.z,
+        count: 14,
+        color: '#d8d8c8',
+        speed: 2,
+        up: 2.5,
+        life: .6
+      });
       rmSp(S);
       SUM.splice(i, 1);
       continue;
@@ -175,14 +202,31 @@ export function mercHurt(c, d, poi) {
   if (c.ko > 0) return;
   d = Math.max(1, Math.round(d) - mBlk(c));
   c.hp -= d;
-  FT(c.x, c.z, '-' + d, '#ffa080');
+  bus.emit('fx:floatText', {
+    x: c.x,
+    z: c.z,
+    text: '-' + d,
+    color: '#ffa080'
+  });
   if (c.hp <= 0) {
     c.hp = 0;
     c.ko = own.hglass ? 20 : 25;
     c.tg = null;
     c.m.visible = c.s.visible = false;
-    burst(c.x, .8, c.z, 14, '#c8c8c8', 2, 2.5, .6);
-    toast(c.n + ' caiu! Volta em ' + c.ko + 's', '#ffb0a0');
+    bus.emit('fx:burst', {
+      x: c.x,
+      y: .8,
+      z: c.z,
+      count: 14,
+      color: '#c8c8c8',
+      speed: 2,
+      up: 2.5,
+      life: .6
+    });
+    bus.emit('ui:toast', {
+      text: c.n + ' caiu! Volta em ' + c.ko + 's',
+      color: '#ffb0a0'
+    });
   }
 }
 export function mTgt(m, dt) {
@@ -225,21 +269,41 @@ export function mHit(c, m, dm) {
   m.sq = .1;
   m.kx = dx / d * kb;
   m.kz = dz / d * kb;
-  FT(m.x, m.z, '-' + dm, '#ffd8a0');
-  burst(m.x, .9, m.z, 3, '#ffe0a0', 1.6, 1.6, .25);
+  bus.emit('fx:floatText', {
+    x: m.x,
+    z: m.z,
+    text: '-' + dm,
+    color: '#ffd8a0'
+  });
+  bus.emit('fx:burst', {
+    x: m.x,
+    y: .9,
+    z: m.z,
+    count: 3,
+    color: '#ffe0a0',
+    speed: 1.6,
+    up: 1.6,
+    life: .25
+  });
   if (m.hp <= 0 && MON.includes(m)) kill(m);
 }
 export function hireMerc(i) {
   const C = MCL[i];
   if (!C) return;
   if (MER.length >= 3) {
-    say('Você já tem 3 mercenários. Dispense um na ficha.');
+    bus.emit('ui:shopSay', {
+      text: 'Você já tem 3 mercenários. Dispense um na ficha.'
+    });
     return;
   }
   const cost = hireCost(C);
   if (store.gold < cost) {
-    say('Faltam moedas. Volte com ' + cost + ' G.');
-    toast('Ouro insuficiente!');
+    bus.emit('ui:shopSay', {
+      text: 'Faltam moedas. Volte com ' + cost + ' G.'
+    });
+    bus.emit('ui:toast', {
+      text: 'Ouro insuficiente!'
+    });
     return;
   }
   const used = MER.map(c => c.n),
@@ -247,10 +311,17 @@ export function hireMerc(i) {
     nm = fr[ri(fr.length)] || C.nm[0];
   store.gold -= cost;
   mkMerc(i, nm, 0, 0);
-  say('Contrato fechado! ' + nm + ' agora segue você.');
-  banner('NOVO ALIADO', nm + ' · ' + C.n);
-  hud();
-  drawShop();
+  bus.emit('ui:shopSay', {
+    text: 'Contrato fechado! ' + nm + ' agora segue você.'
+  });
+  bus.emit('ui:banner', {
+    title: 'NOVO ALIADO',
+    subtitle: nm + ' · ' + C.n
+  });
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'shop'
+  });
   save();
 }
 export function upMerc(i, s2) {
@@ -258,7 +329,9 @@ export function upMerc(i, s2) {
   if (!c) return;
   const u = upCostM(c, s2);
   if (!u || !has(u.m) || store.gold < u.g) {
-    toast('Faltam materiais ou ouro');
+    bus.emit('ui:toast', {
+      text: 'Faltam materiais ou ouro'
+    });
     return;
   }
   for (const [k, v] of Object.entries(u.m)) {
@@ -270,10 +343,26 @@ export function upMerc(i, s2) {
   const o = c.mhp;
   c.mhp = mMhp(c);
   c.hp += Math.max(0, c.mhp - o);
-  burst(c.x, 1, c.z, 18, '#c89aff', 2, 3, .7);
-  FT(c.x, c.z, 'MELHORADO', '#ffe066');
-  hud();
-  chrDraw();
+  bus.emit('fx:burst', {
+    x: c.x,
+    y: 1,
+    z: c.z,
+    count: 18,
+    color: '#c89aff',
+    speed: 2,
+    up: 3,
+    life: .7
+  });
+  bus.emit('fx:floatText', {
+    x: c.x,
+    z: c.z,
+    text: 'MELHORADO',
+    color: '#ffe066'
+  });
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'character'
+  });
   save();
 }
 export function dismissAsk(i) {
@@ -281,14 +370,21 @@ export function dismissAsk(i) {
   if (!c) return;
   if (!c.cf) {
     c.cf = 1;
-    chrDraw();
+    bus.emit('ui:panelRefresh', {
+      panel: 'character'
+    });
     return;
   }
   rmSp(c);
   MER.splice(i, 1);
-  toast(c.n + ' foi dispensado', '#f4c542');
-  hud();
-  chrDraw();
+  bus.emit('ui:toast', {
+    text: c.n + ' foi dispensado',
+    color: '#f4c542'
+  });
+  bus.emit('ui:refresh', {});
+  bus.emit('ui:panelRefresh', {
+    panel: 'character'
+  });
   save();
 }
 let lastDN;
@@ -305,11 +401,17 @@ function payWages() {
     } else {
       rmSp(c);
       MER.splice(MER.indexOf(c), 1);
-      toast(c.n + ' foi embora: salário atrasado', '#ff8a8a');
+      bus.emit('ui:toast', {
+        text: c.n + ' foi embora: salário atrasado',
+        color: '#ff8a8a'
+      });
     }
   }
-  if (tot) toast('Salários pagos: -' + tot + ' G', '#f4c542');
-  hud();
+  if (tot) bus.emit('ui:toast', {
+    text: 'Salários pagos: -' + tot + ' G',
+    color: '#f4c542'
+  });
+  bus.emit('ui:refresh', {});
   save();
 }
 export function mercUpd(dt) {
@@ -342,7 +444,12 @@ export function mercUpd(dt) {
         c.hp = Math.round(c.mhp * .4);
         c.path = 0;
         c.m.visible = c.s.visible = true;
-        FT(c.x, c.z, 'DE PÉ!', '#9ad0ff');
+        bus.emit('fx:floatText', {
+          x: c.x,
+          z: c.z,
+          text: 'DE PÉ!',
+          color: '#9ad0ff'
+        });
       }
       return;
     }
@@ -374,13 +481,32 @@ export function mercUpd(dt) {
         if (tg === PT) {
           const v = Math.round(store.maxHp * f);
           store.hp = Math.min(store.maxHp, store.hp + v);
-          FT(store.playerX, store.playerZ, '+' + v, '#7dff7d');
+          bus.emit('fx:floatText', {
+            x: store.playerX,
+            z: store.playerZ,
+            text: '+' + v,
+            color: '#7dff7d'
+          });
         } else {
           const v = Math.round(tg.mhp * f);
           tg.hp = Math.min(tg.mhp, tg.hp + v);
-          FT(tg.x, tg.z, '+' + v, '#7dff7d');
+          bus.emit('fx:floatText', {
+            x: tg.x,
+            z: tg.z,
+            text: '+' + v,
+            color: '#7dff7d'
+          });
         }
-        burst(tg.x, 1, tg.z, 10, '#9aff9a', 1.2, 2.5, .6);
+        bus.emit('fx:burst', {
+          x: tg.x,
+          y: 1,
+          z: tg.z,
+          count: 10,
+          color: '#9aff9a',
+          speed: 1.2,
+          up: 2.5,
+          life: .6
+        });
       }
     }
     if ((c.rt -= dt) <= 0) {
@@ -481,7 +607,16 @@ export function mercUpd(dt) {
     a.x += dx / d * 13 * dt;
     a.z += dz / d * 13 * dt;
     a.m.position.set(a.x, .9, a.z);
-    if (rnd() < dt * 20) burst(a.x, .9, a.z, 1, '#ffe066', .2, .3, .25);
+    if (rnd() < dt * 20) bus.emit('fx:burst', {
+      x: a.x,
+      y: .9,
+      z: a.z,
+      count: 1,
+      color: '#ffe066',
+      speed: .2,
+      up: .3,
+      life: .25
+    });
   }
   if ((pT -= dt) <= 0) {
     pT = .25;

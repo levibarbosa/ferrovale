@@ -1,10 +1,20 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { bus } from '../../core/EventBus';
+import { gameLoop } from '../../core/GameLoop';
+import { store } from '../../core/GameStore';
 import { MT } from '../../data/enemies/forest-mobs.data';
+import { altM } from '../ChunkRenderer';
+import { dress, mkm } from '../EntityRenderer';
 import { SPC, YAW, scene } from '../SceneManager';
 import { G, R, T2, mk, tx } from '../art/PixelCanvas';
+import { AU } from '../audio/SynthAudioEngine';
+import { FT, burst } from './ParticlePool';
+import { mkRefresh } from '../world/Buildings';
+import { cgm } from '../world/Caves';
 import { glowC } from '../world/Props3D';
+import { CAVES, caveClr } from '../../simulation/world/Dungeon';
+import { HOUSES } from '../../simulation/world/Housing';
 
 export let RMO;
 let slC;
@@ -39,7 +49,7 @@ export function monVis(m) {
   if (m.fl > 0) mt.color.copy(HITC);else {
     mt.color.copy(SPC);
     if (m.bc) mt.color.multiply(m.bc);
-    if (tel) mt.color.lerp(TELC, .35 + .25 * Math.sin(store.simTimeMs * .03));
+    if (tel) mt.color.lerp(TELC, .35 + .25 * Math.sin(gameLoop.simTimeMs * .03));
   }
 }
 
@@ -113,4 +123,51 @@ export function boot3() {
 export function boot4() {
   HITC = new THREE.Color(1, .3, .3);
   TELC = new THREE.Color(1, .5, .32);
+}
+
+/** Efeitos de mundo contínuos: brilho de santuários/cavernas, arco do golpe, clarão da bomba, marcador de clique. */
+export function updateWorldFx(dt) {
+  altM.opacity = .35 + .18 * Math.sin(store.clock * 500);
+  sw.visible = store.swingTime > 0;
+  sw.material.opacity = Math.max(0, store.swingTime / store.swingDuration) * .9;
+  for (const c of CAVES) c.gl.material.opacity = caveClr(c) ? .05 : .3 + .1 * Math.sin(store.clock * 300 + c.x);
+  cgm.opacity = .42 + .1 * Math.sin(store.clock * 700) + .05 * Math.sin(store.clock * 1900);
+  store.bombFlash -= dt;
+  bmsh.visible = store.bombFlash > 0;
+  if (store.bombFlash > 0) {
+    bmsh.position.set(store.playerX, .8, store.playerZ + .2);
+    bmsh.material.opacity = store.bombFlash / .35;
+  }
+  store.clickMarkerTime -= dt;
+  mkm.visible = store.clickMarkerTime > 0;
+  mkm.material.opacity = Math.max(0, store.clickMarkerTime / .6);
+}
+
+/**
+ * Ouve os eventos da simulação e aplica o "juice": partículas, textos de dano, hitstop, tremor,
+ * arco do golpe e sons. Respeita `prefers-reduced-motion` (sem hitstop nem tremor).
+ */
+export function installFeedbackListeners() {
+  bus.on('fx:burst', p => burst(p.x, p.y, p.z, p.count, p.color, p.speed, p.up, p.life));
+  bus.on('fx:floatText', p => FT(p.x, p.z, p.text, p.color, p.scale));
+  bus.on('fx:hitstop', p => {
+    if (!RMO) gameLoop.addHitstop(p.duration);
+  });
+  bus.on('fx:shake', p => {
+    if (RMO) return;
+    store.shake = 'set' in p ? p.set : Math.min(p.max, store.shake + p.add);
+  });
+  bus.on('combat:playerSwing', p => {
+    const S = SWT[p.weapon] || SWT.sword;
+    store.swingDuration = S.d;
+    store.swingTime = S.d;
+    sw.material.map = S.t;
+    store.swingFlip = -store.swingFlip;
+    sw.scale.set(S.s, S.s * store.swingFlip, 1);
+    sw.position.set(p.x, .06, p.z);
+    sw.rotation.z = -p.angle;
+  });
+  bus.on('audio:sfx', p => AU.sfx(p.id));
+  bus.on('player:appearanceChanged', () => dress());
+  bus.on('world:housesChanged', () => HOUSES.forEach(mkRefresh));
 }

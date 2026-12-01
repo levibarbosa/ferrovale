@@ -1,13 +1,14 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../core/GameStore';
 import * as THREE from 'three';
-import { JOY, keys } from '../core/InputManager';
+import { gameLoop } from '../core/GameLoop';
+import { store } from '../core/GameStore';
+import { JOY, bufferAction, keys } from '../core/InputManager';
 import { CFG } from '../core/SaveManager';
 import { mkm } from '../presentation/EntityRenderer';
 import { PS, ROT, VPH, VPW, cam, ptr, setZoom, v3 } from '../presentation/SceneManager';
 import { NP } from '../presentation/world/Village';
 import { MON } from '../simulation/ai/BehaviorRunner';
-import { atk } from '../simulation/combat/CombatSystem';
+import { atk, attackFacing } from '../simulation/combat/CombatSystem';
 import { USE, useById, useItem } from '../simulation/inventory/InventorySystem';
 import { shops } from '../simulation/inventory/ItemCatalog';
 import { DA, goTo, stop } from '../simulation/physics/MovementSystem';
@@ -123,7 +124,7 @@ export function boot1() {
     if (k == 'KeyE' && store.nearAction) store.nearAction.act();
     if (k == 'KeyR') useItem();
     if (k == 'KeyC') chrOpen();
-    if (k == 'Space') atk(Math.atan2(DA[store.playerDir][1], DA[store.playerDir][0]));
+    if (k == 'Space' && !attackFacing()) bufferAction('attack', .15); // input buffering: golpe sai assim que a recarga acabar
     if (k == 'KeyQ') useById('speed');
   });
   addEventListener('keyup', e => {
@@ -225,7 +226,7 @@ export function boot4() {
     if (document.hidden) {
       for (const k in keys) keys[k] = 0;
       if (!store.openPanel) pOpen();
-    } else store.lastFrameTime = performance.now();
+    } else gameLoop.resetClock();
   });
 }
 

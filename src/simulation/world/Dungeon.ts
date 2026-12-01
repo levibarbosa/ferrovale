@@ -1,14 +1,13 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { store } from '../../core/GameStore';
 import * as THREE from 'three';
+import { bus } from '../../core/EventBus';
+import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { MN } from '../../data/items/materials.data';
 import { THN } from '../../data/world/dungeons.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
 import { rmSp, sh } from '../../presentation/EntityRenderer';
 import { YAW, dsp, scene, spr } from '../../presentation/SceneManager';
-import { AU } from '../../presentation/audio/SynthAudioEngine';
-import { FT, burst } from '../../presentation/feedback/ParticlePool';
 import { PG4, genDG, pgm, portalC } from '../../presentation/world/DungeonBuilder';
 import { buildInt } from '../../presentation/world/InteriorBuilder';
 import { add3, chest3, openLid } from '../../presentation/world/Props3D';
@@ -22,8 +21,6 @@ import { freeNear, stop } from '../physics/MovementSystem';
 import { WB } from './ChunkGenerator';
 import { CLRC } from './Housing';
 import { dwalls, hit } from './SpatialGrid';
-import { banner, fade, toast } from '../../ui/hud/HudController';
-
 export let inD = 0;
 export const CAVES = [];
 /* dungeons */
@@ -55,7 +52,10 @@ export function openChest(c) {
     const add = {};
     for (const [id, q] of c.lt) add[id] = (add[id] | 0) + q;
     if (!c.big && !bagFits(add)) {
-      toast('Inventário cheio! O baú continua aqui · libere espaço', '#ffb040');
+      bus.emit('ui:toast', {
+        text: 'Inventário cheio! O baú continua aqui · libere espaço',
+        color: '#ffb040'
+      });
       return;
     }
   }
@@ -71,19 +71,39 @@ export function openChest(c) {
     }, c.x, c.z);
     m.dg = 1;
     m.cd = .6;
-    FT(c.x, c.z, 'MÍMICO!', '#ff6060');
-    toast('Era um MÍMICO!', '#ff6060');
+    bus.emit('fx:floatText', {
+      x: c.x,
+      z: c.z,
+      text: 'MÍMICO!',
+      color: '#ff6060'
+    });
+    bus.emit('ui:toast', {
+      text: 'Era um MÍMICO!',
+      color: '#ff6060'
+    });
     return;
   }
   openLid(c.m);
-  AU.sfx('chest');
+  bus.emit('audio:sfx', {
+    id: 'chest'
+  });
   const cm = own.crown ? 1.25 : 1,
     g = Math.round((15 + ri(30)) * c.lv * (c.big ? 4 : 1) * cm);
   store.gold += g;
-  FT(c.x, c.z, '+' + g + ' G', '#f4c542');
+  bus.emit('fx:floatText', {
+    x: c.x,
+    z: c.z,
+    text: '+' + g + ' G',
+    color: '#f4c542'
+  });
   c.lt.forEach(([id, q], i) => {
     give(id, q);
-    FT(c.x, c.z - (id == 'gem' ? 2 : .5 + i * .5), id == 'gem' ? '+Gema Rubra' : '+' + q + ' ' + MN[id], id == 'gem' ? '#ff7aa8' : '#c8ffc8');
+    bus.emit('fx:floatText', {
+      x: c.x,
+      z: c.z - (id == 'gem' ? 2 : .5 + i * .5),
+      text: id == 'gem' ? '+Gema Rubra' : '+' + q + ' ' + MN[id],
+      color: id == 'gem' ? '#ff7aa8' : '#c8ffc8'
+    });
   });
   if (rnd() < (c.big ? .4 : .05)) giveRare(rollRare(c.big ? .35 : 0), c.x, c.z - .5);
   gainXp(Math.max(12 * c.lv * (c.big ? 4 : 1), xpNext() * (c.big ? .12 : .03)) * cm);
@@ -112,15 +132,29 @@ export function bossDown(m) {
   scene.add(pgl);
   store.dungeon.objs.push(pt, pgl);
   store.dungeon.exitP = [qx, qz];
-  burst(qx, 1, qz, 30, '#8fd0ff', 2.5, 3, 1);
-  banner('CHEFE DERROTADO', 'Um portal de retorno se abriu na sala');
+  bus.emit('fx:burst', {
+    x: qx,
+    y: 1,
+    z: qz,
+    count: 30,
+    color: '#8fd0ff',
+    speed: 2.5,
+    up: 3,
+    life: 1
+  });
+  bus.emit('ui:banner', {
+    title: 'CHEFE DERROTADO',
+    subtitle: 'Um portal de retorno se abriu na sala'
+  });
   gainXp(Math.max(40 * store.dungeon.lv, xpNext() * .2));
 }
 export function enterDungeon(c) {
   if (inD || store.openPanel) return;
   stop();
-  fade();
-  AU.sfx('warp');
+  bus.emit('ui:fade', {});
+  bus.emit('audio:sfx', {
+    id: 'warp'
+  });
   clearPJ();
   inD = 1;
   genDG(c);
@@ -135,13 +169,18 @@ export function enterDungeon(c) {
   store.boundX1 = DX0 + store.dungeonW * CS;
   store.boundZ0 = DZ0;
   store.boundZ1 = DZ0 + store.dungeonH * CS;
-  toast(THN[store.dungeon.th].toUpperCase() + ' · Nv ' + c.lv + ' · derrote o chefe!', '#ffe066');
+  bus.emit('ui:toast', {
+    text: THN[store.dungeon.th].toUpperCase() + ' · Nv ' + c.lv + ' · derrote o chefe!',
+    color: '#ffe066'
+  });
   mercTp();
 }
 export function exitD() {
   if (!inD) return;
-  fade();
-  AU.sfx(store.dungeon && store.dungeon.ho ? 'door' : 'warp');
+  bus.emit('ui:fade', {});
+  bus.emit('audio:sfx', {
+    id: store.dungeon && store.dungeon.ho ? 'door' : 'warp'
+  });
   clearPJ();
   for (const o of store.dungeon.objs) {
     scene.remove(o);
@@ -180,8 +219,10 @@ export function exitD() {
 export function enterInterior(o) {
   if (inD || store.openPanel) return;
   stop();
-  fade();
-  AU.sfx('door');
+  bus.emit('ui:fade', {});
+  bus.emit('audio:sfx', {
+    id: 'door'
+  });
   clearPJ();
   {
     let n = 0;
@@ -196,7 +237,10 @@ export function enterInterior(o) {
       c.s.position.set(a, .03, b);
       n++;
     });
-    if (n) toast(n > 1 ? 'Seus mercenários esperam do lado de fora' : 'Seu mercenário espera do lado de fora', '#c8b8a0');
+    if (n) bus.emit('ui:toast', {
+      text: n > 1 ? 'Seus mercenários esperam do lado de fora' : 'Seu mercenário espera do lado de fora',
+      color: '#c8b8a0'
+    });
   }
   inD = 1;
   buildInt(o);

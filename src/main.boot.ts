@@ -1,8 +1,6 @@
 // @ts-nocheck
 
 import * as SceneManager from './presentation/SceneManager';
-import * as InputManager from './core/InputManager';
-import * as SaveManager from './core/SaveManager';
 import * as HudController from './ui/hud/HudController';
 import * as ItemIcons from './presentation/art/ItemIcons';
 import * as Textures from './presentation/art/Textures';
@@ -45,19 +43,19 @@ import * as Housing from './simulation/world/Housing';
 import * as AllySystem from './simulation/ai/AllySystem';
 import * as SynthAudioEngine from './presentation/audio/SynthAudioEngine';
 import { store } from './core/GameStore';
+import { loadGame, loadSettings } from './core/SaveManager';
 import { MCL } from './data/world/mercenaries.data';
 import { updChunks } from './presentation/ChunkRenderer';
-import { tick } from './presentation/SceneManager';
 import { MER, mkMerc } from './simulation/ai/AllySystem';
 import { BAGN, PEND, autoEq, bagItems, own } from './simulation/inventory/InventorySystem';
+import { installSaveProvider, readEarlySave } from './simulation/persistence/SaveGame';
 import { baseSpot } from './simulation/world/Housing';
 import { hud, lay } from './ui/hud/HudController';
 
 /** Sequência de boot: reproduz exatamente a ordem do script original (o RNG semeado depende dela). */
 export function runBootSequence() {
   SceneManager.boot1();
-  InputManager.boot();
-  SaveManager.boot1();
+  loadSettings();
   HudController.boot1();
   SceneManager.boot2();
   ItemIcons.boot1();
@@ -107,7 +105,7 @@ export function runBootSequence() {
   Caves.boot();
   Sprites.boot2();
   MovementSystem.boot2();
-  SaveManager.boot2();
+  readEarlySave();
   ChunkGenerator.boot1();
   npcs_data.boot();
   Props3D.boot3();
@@ -142,7 +140,8 @@ export function runBootSequence() {
   PausePanel.boot();
   InputBindings.boot4();
   CharacterPanel.boot();
-  SaveManager.boot3();
+  installSaveProvider();
+  loadGame();
   DungeonBuilder.boot1();
   SceneManager.boot8();
   HitFeedbackSystem.boot4();
@@ -189,5 +188,4 @@ export function runBootSequence() {
   updChunks(1);
   hud();
   lay();
-  requestAnimationFrame(tick);
 }

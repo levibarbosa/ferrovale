@@ -1,5 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
+import { readMoveAxis } from '../../core/InputManager';
 import { rnd } from '../../core/Random';
 import { COSY, SINY } from '../../presentation/SceneManager';
 import { NP } from '../../presentation/world/Village';
@@ -371,4 +372,37 @@ export function boot2() {
   store.boundX1 = WB;
   store.boundZ0 = -WB;
   store.boundZ1 = WB;
+}
+
+/** Movimento do jogador por teclado/joystick (ou clique). Retorna true se o jogador se moveu. */
+export function updatePlayerMovement(dt) {
+  let mx = 0,
+    mz = 0,
+    jm = 1;
+  if (!store.openPanel) {
+    const axis = readMoveAxis();
+    mx = axis.x;
+    mz = axis.y;
+    jm = axis.scale;
+  }
+  if (mx || mz) {
+    const a = mx * COSY + mz * SINY;
+    mz = mz * COSY - mx * SINY;
+    mx = a;
+  }
+  const mv = mx || mz;
+  if (mv) {
+    store.movePath = store.moveTarget = null;
+    const l = Math.hypot(mx, mz),
+      sp = spd() * (store.speedBoostTime > 0 ? 1.6 : 1) * dt * jm,
+      nx = Math.max(store.boundX0, Math.min(store.boundX1, store.playerX + mx / l * sp));
+    if (!hit(nx, store.playerZ) && !pblk(nx, store.playerZ)) store.playerX = nx;
+    const nz = Math.max(store.boundZ0, Math.min(store.boundZ1, store.playerZ + mz / l * sp));
+    if (!hit(store.playerX, nz) && !pblk(store.playerX, nz)) store.playerZ = nz;
+    store.playerDir = fdir(mx, mz);
+    store.playerAnim += dt;
+  } else if (!store.movePath && !store.moveTarget) store.playerAnim = 0;
+  const cm = mv ? 0 : clickMove(dt);
+  store.speedBoostTime = Math.max(0, store.speedBoostTime - dt);
+  return !!(mv || cm);
 }
