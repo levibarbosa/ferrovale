@@ -5,7 +5,7 @@ import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
 import { MT, NMT, RPOOL } from '../../data/enemies/forest-mobs.data';
-import { MN } from '../../data/items/materials.data';
+import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
 import { NMS, VK } from '../../data/world/npcs.data';
 import { DY, mkNPC, sh } from '../../presentation/EntityRenderer';
 import { scene, spr } from '../../presentation/SceneManager';
@@ -204,7 +204,7 @@ export function openW(c) {
     if (id != 'gem') bus.emit('fx:floatText', {
       x: c.x,
       z: c.z - .5 - k * .5,
-      text: '+' + q + ' ' + MN[id],
+      text: '+' + q + ' ' + MATERIAL_SHORT_NAMES[id],
       color: '#c8ffc8'
     });
   });

@@ -1,7 +1,7 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { keys } from '../../core/InputManager';
-import { SL } from '../../data/items/armor.data';
+import { EQUIP_SLOTS } from '../../data/items/armor.data';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
 import { dmgNow, eqBlk, gVerd, spd } from '../../simulation/combat/DamageCalculator';
 import { BAGN, HB, HBN, NEWI, PEND, USE, bagItems, eq, own, slotOf } from '../../simulation/inventory/InventorySystem';
@@ -22,7 +22,7 @@ export function bagDraw() {
   const cn = [L4.length, 0, 0, 0];
   L4.forEach(i => cn[bCat(i.id) + 1]++);
   $('bflt').innerHTML = BFLT.map((n, i) => `<button data-f="${i}" class="${store.bagFilter == i ? 'on' : ''}" tabindex="-1">${n} ${cn[i]}</button>`).join('');
-  for (const [k, lab] of SL) {
+  for (const [k, lab] of EQUIP_SLOTS) {
     const id = eq(k),
       it = id && INV.find(i => i.id == id);
     e += `<div class="bes${it ? '' : ' e'}${id && store.bagSelected == id ? ' on' : ''}" data-e="${k}"${id ? ` data-b="${id}"` : ''}><span class="bei">${it ? `<img src="${it.u}" alt="">` : ''}</span><span class="bet"><small>${lab}</small><b>${it ? it.n : 'Vazio'}</b></span></div>`;

@@ -3,7 +3,7 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
-import { RCOL, RNM } from '../../data/items/rarity.data';
+import { RARITY_COLORS, RARITY_NAMES } from '../../data/items/rarity.data';
 import { sh } from '../../presentation/EntityRenderer';
 import { scene, spr } from '../../presentation/SceneManager';
 import { hpkC } from '../../presentation/art/Sprites';
@@ -34,11 +34,11 @@ export function giveRare(it, x, z) {
     x: x,
     z: z - 1,
     text: it.n,
-    color: RCOL[it.r]
+    color: RARITY_COLORS[it.r]
   });
   bus.emit('ui:toast', {
-    text: RNM[it.r] + '! ' + it.n,
-    color: RCOL[it.r]
+    text: RARITY_NAMES[it.r] + '! ' + it.n,
+    color: RARITY_COLORS[it.r]
   });
   bus.emit('ui:refresh', {});
   save();

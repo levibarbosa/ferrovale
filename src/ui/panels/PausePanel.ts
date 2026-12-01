@@ -3,15 +3,13 @@ import { store } from '../../core/GameStore';
 import { TOUCH, keys } from '../../core/InputManager';
 import { CFG, cfgSave, wipeSave } from '../../core/SaveManager';
 import { HAB, MT, NMT } from '../../data/enemies/forest-mobs.data';
-import { SL } from '../../data/items/armor.data';
-import { UPG } from '../../data/items/forge.data';
-import { SRC } from '../../data/items/item-sources.data';
-import { RNM } from '../../data/items/rarity.data';
-import { EQB } from '../../data/items/weapons.data';
+import { EQUIP_SLOTS } from '../../data/items/armor.data';
+import { FORGE_UPGRADES } from '../../data/items/forge.data';
+import { ITEM_SOURCES } from '../../data/items/item-sources.data';
+import { RARITY_NAMES } from '../../data/items/rarity.data';
 import { HUP } from '../../data/world/housing.data';
 import { ZM, setQ, setZoom } from '../../presentation/SceneManager';
 import { RECU, person } from '../../presentation/art/CharacterSprites';
-import { gemC } from '../../presentation/art/ItemIcons';
 import { G, mk } from '../../presentation/art/PixelCanvas';
 import { hpkC } from '../../presentation/art/Sprites';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
@@ -20,7 +18,7 @@ import { MER } from '../../simulation/ai/AllySystem';
 import { MAXL, calcM, dmgNow, lvB, xpNext } from '../../simulation/combat/DamageCalculator';
 import { evCost, upRow } from '../../simulation/inventory/CraftingSystem';
 import { EV, KT, SEEN, cnt, eq, has, mt, own, up } from '../../simulation/inventory/InventorySystem';
-import { ALL, GEAR2, INV, LOOT, RARE } from '../../simulation/inventory/ItemCatalog';
+import { ALL, EQUIP_STATS, GEAR2, INV, ITEMS, LOOT, RARE } from '../../simulation/inventory/ItemCatalog';
 import { stop } from '../../simulation/physics/MovementSystem';
 import { HST } from '../../simulation/world/Housing';
 import { $ } from '../dom';
@@ -67,11 +65,11 @@ function diaryHTML() {
   let g = '';
   if (store.level < MAXL) g += goal(0, 'Nível ' + (store.level + 1), 'Faltam ' + (nx - store.xp) + ' XP (' + pc + '% concluído)');
   if (store.attrPoints) g += goal(1, store.attrPoints + ' ponto' + (store.attrPoints > 1 ? 's' : '') + ' de atributo para distribuir', 'Abra a ficha (C)');
-  for (const [k, lab] of SL) {
+  for (const [k, lab] of EQUIP_SLOTS) {
     const id = eq(k);
     if (!id) continue;
     const it = INV.find(i => i.id == id);
-    if (UPG[id]) {
+    if (FORGE_UPGRADES[id]) {
       const r = upRow(id);
       if (r.price) g += goal(r.ok, 'Forja: ' + r.n, r.d + ' · ' + r.price + ' G');
     }
@@ -87,10 +85,10 @@ function diaryHTML() {
   if (ns > 0) g += goal(0, 'Bestiário: ' + ns + ' criatura' + (ns > 1 ? 's' : '') + ' ainda não encontrada' + (ns > 1 ? 's' : ''), 'Aba MONSTROS');
   if (rel < RARE.length) g += goal(0, 'Relíquias: ' + rel + '/' + RARE.length, 'Chefes, baús, mímicos e antiquários');
   let eqh = '';
-  for (const [k, lab] of SL) {
+  for (const [k, lab] of EQUIP_SLOTS) {
     const id = eq(k),
       it = id && INV.find(i => i.id == id);
-    eqh += '<div class="deq">' + (it ? '<img src="' + it.u + '" alt="">' : '<span></span>') + '<div><small>' + lab + '</small><b>' + (it ? it.n + (up[id] ? ' +' + up[id] : '') : 'Vazio') + '</b>' + (it ? '<small>' + (EQB[id] ? slotTxt(k, id).replace('Item: ', '') : '') + (EQB[id] || id == 'amulet' ? ' · Ev ' + (EV[id] | 0) + '/5' : '') + '</small>' : '') + '</div></div>';
+    eqh += '<div class="deq">' + (it ? '<img src="' + it.u + '" alt="">' : '<span></span>') + '<div><small>' + lab + '</small><b>' + (it ? it.n + (up[id] ? ' +' + up[id] : '') : 'Vazio') + '</b>' + (it ? '<small>' + (EQUIP_STATS[id] ? slotTxt(k, id).replace('Item: ', '') : '') + (EQUIP_STATS[id] || id == 'amulet' ? ' · Ev ' + (EV[id] | 0) + '/5' : '') + '</small>' : '') + '</div></div>';
   }
   return '<h2>PROGRESSO</h2><div class="dbar"><span>Nível <b>' + store.level + '</b></span><div class="bar"><i style="width:' + pc + '%"></i></div><span>' + (store.level >= MAXL ? 'MÁX.' : store.xp + '/' + nx + ' XP') + '</span></div><div class="dgrid">' + st2('Tempo de jogo', hm) + st2('Dias', Math.max(0, Math.floor(store.clock))) + st2('Ouro', store.gold + ' G') + st2('Abates', store.kills) + st2('Elites', store.eliteKills) + st2('Chefes', bosses) + st2('Masmorras', store.dungeonsCleared) + st2('Bestiário', SEEN.size + '/' + MT.length) + st2('Relíquias', rel + '/' + RARE.length) + st2('Casas', nh + (B ? ' · base: ' + B.n : '')) + st2('Mercenários', MER.length + '/3') + st2('Vida · Dano', calcM() + ' · ' + dmgNow()) + '</div>' + '<h2>PRÓXIMAS METAS</h2><p class="dnote">Calculadas a partir do seu progresso atual.</p>' + g + '<h2>EQUIPAMENTO</h2><div class="deqg">' + eqh + '</div>';
 }
@@ -106,9 +104,9 @@ export function pDraw() {
   if (store.pauseTab == 0) {
     const grp = [['EQUIPAMENTO', ALL.filter(i => i.g).concat(GEAR2, ALL.filter(i => i.id == 'amulet' || i.id == 'lantern'))], ['CONSUMÍVEIS', ALL.filter(i => i.s).concat(LOOT.filter(i => i.id == 'hp2' || i.id == 'tonic'))], ['MATERIAIS', LOOT.filter(i => !['hp2', 'tonic'].includes(i.id))]];
     for (const [t, L3] of grp) {
-      h += `<h2>${t}</h2>` + L3.map(i => prow(i.u, i.n, '', i.d, 'Valor base ' + i.p + ' G · ' + (SRC[i.id] || 'Drop: ' + (NMT[MT.findIndex(q => q.lt == i.id)] || 'monstros')) + (own[i.id] ? ' · Você tem ' + (i.s ? '×' + own[i.id] : '✔') : ''))).join('');
+      h += `<h2>${t}</h2>` + L3.map(i => prow(i.u, i.n, '', i.d, 'Valor base ' + i.p + ' G · ' + (ITEM_SOURCES[i.id] || 'Drop: ' + (NMT[MT.findIndex(q => q.lt == i.id)] || 'monstros')) + (own[i.id] ? ' · Você tem ' + (i.s ? '×' + own[i.id] : '✔') : ''))).join('');
     }
-  } else if (store.pauseTab == 1) h = '<p>Relíquias são passivas: basta carregá-las.</p>' + RARE.map(i => prow(i.u, i.n + `<span class="tag">${RNM[i.r]}</span>`, 'r' + i.r, i.d, (SRC[i.id] || '') + (own[i.id] ? ' · Encontrada' : ' · Ainda não encontrada'), !own[i.id])).join('');else if (store.pauseTab == 2) {
+  } else if (store.pauseTab == 1) h = '<p>Relíquias são passivas: basta carregá-las.</p>' + RARE.map(i => prow(i.u, i.n + `<span class="tag">${RARITY_NAMES[i.r]}</span>`, 'r' + i.r, i.d, (ITEM_SOURCES[i.id] || '') + (own[i.id] ? ' · Encontrada' : ' · Ainda não encontrada'), !own[i.id])).join('');else if (store.pauseTab == 2) {
     const sec = (t, f) => `<h2>${t}</h2>` + MT.map((q, ty) => [q, ty]).filter(([q, ty]) => f(q, ty)).map(([q, ty]) => {
       const sn = SEEN.has(ty) || KT[ty];
       const tr = [q.fly && 'voa', q.poi && 'venenoso', q.shoot && 'ataca à distância', q.heavy && 'não é empurrado', q.knight && 'investida', q.al && 'translúcido'].filter(Boolean).join(', ');
@@ -119,7 +117,7 @@ export function pDraw() {
     h = '<p>Inimigos ganham nível com a distância da vila e com o seu nível (+' + lvB() + ' agora). Elites têm aura e nome.</p>' + sec('CRIATURAS', q => !q.boss && !q.knight) + sec('CHEFES E ELITES', q => q.boss || q.knight);
   } else if (store.pauseTab == 3) {
     h = '<h2>FERROVALE</h2>' + NP.filter(n => !n.zone && !n.shop).map(n => prow(thumb('n' + n.name, n.t.image, 0, 0, 16, 24), n.name, '', n.lines[0], n.gift && !n.given ? 'Tem um presente para você' : '')).join('');
-    h += `<h2>COMERCIANTES</h2>` + [[keeper.t.image, 'O Ferreiro', 'Forja do Corvo Negro: armas, escudos, armaduras e melhorias +1 a +3.'], [keepers[1] && keepers[1].image, 'Mirta, a Alquimista', 'Poções e forja de poções. Cobra caro e paga pouco.'], [keepers[2] && keepers[2].image, 'Tobias', 'Mercearia: comida, lanterna e pergaminhos. Preços camaradas.']].filter(x => x[0]).map(([im, n, d], i) => prow(thumb('k' + i, im, 0, 0, 16, 24), n, '', d, '')).join('') + prow(RECU, 'Brannoc, o Recrutador', '', 'Guilda dos Mercenários na praça: contrata até 3 aliados que sobem de nível com você.', 'Escudeiro, Arqueira e Clériga') + prow(hpkC.toDataURL(), 'Mercadores Viajantes', '', 'Aparecem em caravanas pela estrada e vendem itens raros por pouco tempo.', 'Evento aleatório') + prow(gemC.toDataURL(), 'Antiquários', 'r3', 'Postos distantes que vendem relíquias.', 'Mais comuns longe da vila');
+    h += `<h2>COMERCIANTES</h2>` + [[keeper.t.image, 'O Ferreiro', 'Forja do Corvo Negro: armas, escudos, armaduras e melhorias +1 a +3.'], [keepers[1] && keepers[1].image, 'Mirta, a Alquimista', 'Poções e forja de poções. Cobra caro e paga pouco.'], [keepers[2] && keepers[2].image, 'Tobias', 'Mercearia: comida, lanterna e pergaminhos. Preços camaradas.']].filter(x => x[0]).map(([im, n, d], i) => prow(thumb('k' + i, im, 0, 0, 16, 24), n, '', d, '')).join('') + prow(RECU, 'Brannoc, o Recrutador', '', 'Guilda dos Mercenários na praça: contrata até 3 aliados que sobem de nível com você.', 'Escudeiro, Arqueira e Clériga') + prow(hpkC.toDataURL(), 'Mercadores Viajantes', '', 'Aparecem em caravanas pela estrada e vendem itens raros por pouco tempo.', 'Evento aleatório') + prow(ITEMS.gem.u, 'Antiquários', 'r3', 'Postos distantes que vendem relíquias.', 'Mais comuns longe da vila');
   } else if (store.pauseTab == 4) h = `<h2>BIOMAS</h2><p>Campos perto da vila · Florestas densas com lobos · Pedregal com golens e minério · Bosque Sombrio, longe e perigoso, com fantasmas à noite.</p><p>Mais longe: Tundra Gelada (lagos congelados, lobos das neves, slimes de gelo) · Deserto (cactos, oásis com palmeiras, escorpiões e múmias) · Pântano (lagoas turvas, juncos, gosmas tóxicas) · Savana (acácias, cupinzeiros, hienas) · Bosque das Cerejeiras (espíritos da flor) · Terras Vulcânicas, as mais perigosas (rios de lava, golens de magma, diabretes).</p><p>Rios e lagos cortam o mapa: a água não dá passagem, mas as estradas atravessam por pontes.</p><h2>CAVERNAS</h2><p>Gruta (slimes, aranhas, Rei Slime e Rainha Aranha) · Cripta (esqueletos, cultistas, Lorde Esqueleto e Necromante) · Mina (goblins, brutos, golens, Chefe Goblin e Golem Ancião). Derrote o chefe para abrir o portal de retorno. A seta no chão aponta para salas ainda não exploradas.</p><h2>EVENTOS</h2><p>Emboscada do Cavaleiro Negro · Campeão de aura vermelha · Caravana de mercador · Tesouro perdido no radar.</p><h2>MERCENÁRIOS</h2><p>Contrate até 3 na Guilda da praça. Escudeiro atrai os inimigos, Arqueira ataca de longe, Clériga cura o grupo. Eles têm o seu nível, cobram salário a cada dia de jogo (se faltar ouro, vão embora) e voltam 25s depois de cair. Melhore arma e armadura deles na ficha.</p><h2>XP</h2><p>Nível máximo 300. Cada nível pede bem mais XP que o anterior. Monstros de nível alto, elites, chefes, baús e santuários dão mais.</p><h2>OUTROS</h2><p>Santuários dão uma bênção única. Corações caem raramente de monstros e curam 25% da vida ao serem tocados. Baús podem ser mímicos.</p><h2>SEU PROGRESSO</h2><p>Nível ${store.level} · Abates ${store.kills} · Elites ${store.eliteKills} · Dungeons ${store.dungeonsCleared} · Monstros conhecidos ${SEEN.size}/${MT.length}</p>`;else h = `<h2>COMPUTADOR</h2><p>Clique no chão para andar · em monstros para atacar · em pessoas, lojas, baús e portais para interagir.<br>WASD / setas: andar · Espaço: atacar · E: interagir · R: curar · Q: elixir · C: ficha · M: mapa (roda do mouse no minimapa: zoom) · ESC ou P: menu</p><h2>CELULAR</h2><p>Toque no chão para andar e em monstros para atacar. O aviso amarelo no rodapé também é tocável. CURAR usa a melhor cura disponível. Toque nos ícones do inventário para usar itens.</p>`;
   $('pbody').innerHTML = h;
   $('pbody').scrollTop = 0;

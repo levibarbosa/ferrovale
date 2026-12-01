@@ -3,9 +3,9 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
-import { SL } from '../../data/items/armor.data';
-import { MN } from '../../data/items/materials.data';
-import { RCOL } from '../../data/items/rarity.data';
+import { EQUIP_SLOTS } from '../../data/items/armor.data';
+import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
+import { RARITY_COLORS } from '../../data/items/rarity.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
 import { SUM, mercTp, summonSk } from '../ai/AllySystem';
 import { MON } from '../ai/BehaviorRunner';
@@ -43,9 +43,9 @@ export const eq = k => EQ[k] && own[EQ[k]] ? EQ[k] : null;
 export const HB = [null, null, null, null, null, null, null, null, null, null];
 export const HBN = () => own.belt ? 10 : 8;
 export let HBX;
-export const slotOf = id => SL.find(x => x[2].includes(id));
+export const slotOf = id => EQUIP_SLOTS.find(x => x[2].includes(id));
 export const autoEq = () => {
-  for (const [k,, L3] of SL) if (!eq(k) && EQ[k] !== '-') {
+  for (const [k,, L3] of EQUIP_SLOTS) if (!eq(k) && EQ[k] !== '-') {
     const o = L3.filter(i => own[i]);
     if (o.length) EQ[k] = o[o.length - 1];
   }
@@ -56,9 +56,9 @@ export const eqOnGet = id => {
 };
 export const cnt = id => own[id] | 0;
 export const has = m => Object.entries(m).every(([k, v]) => cnt(k) >= v);
-export const mt = m => Object.entries(m).map(([k, v]) => MN[k] + ' ' + cnt(k) + '/' + v).join(' · ');
+export const mt = m => Object.entries(m).map(([k, v]) => MATERIAL_SHORT_NAMES[k] + ' ' + cnt(k) + '/' + v).join(' · ');
 /* bolsa: 32 espaços · cada item diferente ocupa 1 · pilhas ocupam 1 · equipados e relíquias não ocupam */
-export const isEqd = id => SL.some(([k]) => eq(k) == id);
+export const isEqd = id => EQUIP_SLOTS.some(([k]) => eq(k) == id);
 export const BAGN = 32;
 export const PEND = {};
 export const isRel = id => RARE.some(i => i.id == id);
@@ -76,7 +76,7 @@ export function bagFits(add, rem, eqA) {
     const s = eqA && slotOf(k);
     if (s) E[s[0]] = k;
   }
-  const ie = id => SL.some(([k]) => E[k] === id),
+  const ie = id => EQUIP_SLOTS.some(([k]) => E[k] === id),
     n = INV.filter(i => o[i.id] > 0 && !RARE.includes(i) && !ie(i.id)).length;
   return n <= Math.max(BAGN, bagItems().length);
 }
@@ -306,7 +306,7 @@ export function useById(id) {
     const it = INV.find(i => i.id == id);
     bus.emit('ui:toast', {
       text: it.r ? it.n + ' · efeito passivo' : 'Sem uso direto · venda numa loja',
-      color: it.r ? RCOL[it.r] : '#f4c542'
+      color: it.r ? RARITY_COLORS[it.r] : '#f4c542'
     });
     return;
   }
@@ -358,7 +358,7 @@ export function unEq(k) {
   save();
 }
 export function swapEq(k) {
-  const o = SL.find(x => x[0] == k)[2].filter(i => own[i]);
+  const o = EQUIP_SLOTS.find(x => x[0] == k)[2].filter(i => own[i]);
   if (o.length < 2) return;
   EQ[k] = o[(o.indexOf(eq(k)) + 1) % o.length];
   store.maxHp = calcM();

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
-import { MN } from '../../data/items/materials.data';
+import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
 import { THN } from '../../data/world/dungeons.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
 import { rmSp, sh } from '../../presentation/EntityRenderer';
@@ -101,7 +101,7 @@ export function openChest(c) {
     bus.emit('fx:floatText', {
       x: c.x,
       z: c.z - (id == 'gem' ? 2 : .5 + i * .5),
-      text: id == 'gem' ? '+Gema Rubra' : '+' + q + ' ' + MN[id],
+      text: id == 'gem' ? '+Gema Rubra' : '+' + q + ' ' + MATERIAL_SHORT_NAMES[id],
       color: id == 'gem' ? '#ff7aa8' : '#c8ffc8'
     });
   });

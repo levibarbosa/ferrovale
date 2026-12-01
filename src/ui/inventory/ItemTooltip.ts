@@ -1,22 +1,21 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { save } from '../../core/SaveManager';
-import { HBOK } from '../../data/items/consumables.data';
-import { RCOL, RNM } from '../../data/items/rarity.data';
-import { EQB, WPRO } from '../../data/items/weapons.data';
+import { HOTBAR_ELIGIBLE } from '../../data/items/consumables.data';
+import { RARITY_COLORS, RARITY_NAMES } from '../../data/items/rarity.data';
 import { dress } from '../../presentation/EntityRenderer';
 import { aSpd, calcM, cmpR, fx1, gVerd, itBlk, itDmg, itHp } from '../../simulation/combat/DamageCalculator';
 import { EQ, EV, HB, HBN, HBX, PEND, USE, bagFits, bagFull, cnt, eq, eqOnGet, own, slotOf, unEq, up, useById } from '../../simulation/inventory/InventorySystem';
-import { INV } from '../../simulation/inventory/ItemCatalog';
+import { EQUIP_PROS, EQUIP_STATS, INV } from '../../simulation/inventory/ItemCatalog';
 import { $ } from '../dom';
 import { hud, toast } from '../hud/HudController';
 import { bagClose, bagDraw } from './BackpackGrid';
 import { chrOpen } from '../panels/CharacterPanel';
 
-export const RLB = it => it.r ? [RNM[it.r], RCOL[it.r]] : it.q ? ['INCOMUM', '#8ae07a'] : ['COMUM', '#e8dcc0'];
+export const RLB = it => it.r ? [RARITY_NAMES[it.r], RARITY_COLORS[it.r]] : it.q ? ['INCOMUM', '#8ae07a'] : ['COMUM', '#e8dcc0'];
 function itStats(it) {
   const id = it.id,
-    B = EQB[id],
+    B = EQUIP_STATS[id],
     L = [];
   if (B) {
     const u = up[id] | 0,
@@ -64,13 +63,13 @@ export function bagDet() {
   if (!pv) {
     if (sl) a += isE ? '<button data-a="uneq" tabindex="-1">DESEQUIPAR</button>' : '<button data-a="eq" tabindex="-1">EQUIPAR</button>';
     if (USE[id]) a += '<button data-a="use" tabindex="-1">USAR</button>';
-    if (HBOK.includes(id)) a += `<button data-a="pin" tabindex="-1">${hb >= 0 && hb < HBN() ? 'TIRAR DA BARRA' : 'FIXAR NA BARRA'}</button>`;
+    if (HOTBAR_ELIGIBLE.includes(id)) a += `<button data-a="pin" tabindex="-1">${hb >= 0 && hb < HBN() ? 'TIRAR DA BARRA' : 'FIXAR NA BARRA'}</button>`;
     if (sl) a += '<button data-a="evo" tabindex="-1">EVOLUIR</button>';
     a += `<button data-a="del" class="dg" tabindex="-1">${store.bagDiscardConfirm == id ? 'CONFIRMAR?' : 'DESCARTAR'}</button>`;
   }
-  D.innerHTML = `<div class="bdc"><div class="bdi" style="border-color:${rc}"><img src="${it.u}" alt=""></div><div><b style="color:${rc}">${it.n}</b><small style="color:${rc}">${rn}${sl ? ' · ' + sl[1] : it.s ? ' · CONSUMÍVEL' : ''}${isE ? ' · EQUIPADO' : ''}</small></div></div><div class="bdm"><dl>${itStats(it).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${sl && !isE ? `<span class="bct">SE EQUIPAR${eq(sl[0]) ? ' · no lugar de ' + INV.find(i => i.id == eq(sl[0])).n : ''}</span><dl class="cmp">${cmpR(id).map(r => `<dt>${r.n}</dt><dd class="${r.d > 0 ? 'gup' : r.d < 0 ? 'gdn' : ''}">${fmtV(r.a, r.dc)} → ${fmtV(r.b, r.dc)}${r.d > 0 ? ' ▲' : r.d < 0 ? ' ▼' : ''}</dd>`).join('')}</dl>` : ''}${WPRO[id] ? `<p class="pros">${WPRO[id][0].map(t => '<span class="gup">+ ' + t + '</span>').concat(WPRO[id][1].map(t => '<span class="gdn">− ' + t + '</span>')).join('<br>')}</p>` : ''}<p>${it.d}</p></div>` + (pv ? '<div class="bdh">Clique para selecionar</div>' : `<div class="bda">${a}</div>`);
+  D.innerHTML = `<div class="bdc"><div class="bdi" style="border-color:${rc}"><img src="${it.u}" alt=""></div><div><b style="color:${rc}">${it.n}</b><small style="color:${rc}">${rn}${sl ? ' · ' + sl[1] : it.s ? ' · CONSUMÍVEL' : ''}${isE ? ' · EQUIPADO' : ''}</small></div></div><div class="bdm"><dl>${itStats(it).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${sl && !isE ? `<span class="bct">SE EQUIPAR${eq(sl[0]) ? ' · no lugar de ' + INV.find(i => i.id == eq(sl[0])).n : ''}</span><dl class="cmp">${cmpR(id).map(r => `<dt>${r.n}</dt><dd class="${r.d > 0 ? 'gup' : r.d < 0 ? 'gdn' : ''}">${fmtV(r.a, r.dc)} → ${fmtV(r.b, r.dc)}${r.d > 0 ? ' ▲' : r.d < 0 ? ' ▼' : ''}</dd>`).join('')}</dl>` : ''}${EQUIP_PROS[id] ? `<p class="pros">${EQUIP_PROS[id][0].map(t => '<span class="gup">+ ' + t + '</span>').concat(EQUIP_PROS[id][1].map(t => '<span class="gdn">− ' + t + '</span>')).join('<br>')}</p>` : ''}<p>${it.d}</p></div>` + (pv ? '<div class="bdh">Clique para selecionar</div>' : `<div class="bda">${a}</div>`);
 }
-export const slotTxt = (k, id) => k == 'w' ? 'Item: dano +' + itDmg(id) + ' · ' + fx1(1 / EQB[id].cd) + ' golpes/s' : k == 'c' ? 'Item: velocidade +' + aSpd(id) + '%' : 'Item: vida +' + itHp(id) + ' · bloqueio ' + itBlk(id);
+export const slotTxt = (k, id) => k == 'w' ? 'Item: dano +' + itDmg(id) + ' · ' + fx1(1 / EQUIP_STATS[id].cd) + ' golpes/s' : k == 'c' ? 'Item: velocidade +' + aSpd(id) + '%' : 'Item: vida +' + itHp(id) + ' · bloqueio ' + itBlk(id);
 export const evoTxt = id => {
   const s = slotOf(id),
     n = (EV[id] | 0) + 1;

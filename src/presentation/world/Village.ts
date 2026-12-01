@@ -7,7 +7,7 @@ import { RPAL, sk } from '../../data/world/npcs.data';
 import { mkNPC, sh } from '../EntityRenderer';
 import { COS, COSY, PPU, SIN, YAW, box, flat, lam, scene, spr, tvar } from '../SceneManager';
 import { person } from '../art/CharacterSprites';
-import { armorC, shieldC, swordC } from '../art/ItemIcons';
+import { iconOf } from '../art/ItemIcons';
 import { G, R, mk, rep, tx } from '../art/PixelCanvas';
 import { bannerC } from '../art/Sprites';
 import { cobT, floorT, roofRed, roofSlate, roofThatch, roofWood, woodT } from '../art/Textures';
@@ -130,7 +130,7 @@ export function boot2() {
   sign.position.set(0, 4.5, -3.6);
   sign.renderOrder = 2;
   scene.add(sign);
-  [[swordC, -3], [shieldC, -1.6], [armorC, -.2]].forEach(([c, x]) => {
+  [[iconOf('sword'), -3], [iconOf('shield'), -1.6], [iconOf('armor'), -.2]].forEach(([c, x]) => {
     const m = spr(c, x, -6.4);
     m.position.y = 1.4;
   });

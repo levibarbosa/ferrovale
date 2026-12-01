@@ -1,31 +1,30 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
-import { EQB } from '../../data/items/weapons.data';
 import { EQ, EV, eq, isEqd, own, slotOf, st, up } from '../inventory/InventorySystem';
-import { INV } from '../inventory/ItemCatalog';
+import { EQUIP_STATS, INV } from '../inventory/ItemCatalog';
 import { CMPK } from '../../ui/inventory/ItemTooltip';
 
 export const lvB = () => Math.floor((store.level - 1) / 3);
-export const WPN = () => EQB[eq('w')] || {
+export const WPN = () => EQUIP_STATS[eq('w')] || {
   d: 0,
   cd: .5
 };
 export const itHp = id => {
-  const B = EQB[id],
+  const B = EQUIP_STATS[id],
     a = slotOf(id)[0] == 'a';
   return B.h + (up[id] | 0) * (a ? 3 : 2) + (EV[id] | 0) * (a ? 4 : 3);
 };
-export const itBlk = id => EQB[id].b + ((EV[id] | 0) >= 4 ? 1 : 0);
-export const itDmg = id => EQB[id].d + (up[id] | 0) * 2 + (EV[id] | 0) * 2;
+export const itBlk = id => EQUIP_STATS[id].b + ((EV[id] | 0) >= 4 ? 1 : 0);
+export const itDmg = id => EQUIP_STATS[id].d + (up[id] | 0) * 2 + (EV[id] | 0) * 2;
 export const eqHp = () => (eq('s') ? itHp(eq('s')) : 0) + (eq('a') ? itHp(eq('a')) : 0);
 export const eqDmg = () => eq('w') ? itDmg(eq('w')) : 0;
 export const eqBlk = () => (eq('s') ? itBlk(eq('s')) : 0) + (eq('a') ? itBlk(eq('a')) : 0);
 const eqSpd = () => eq('c') ? 1.12 + (EV.amulet | 0) * .03 : 1;
-/* fonte única: textos de equipamento derivados de EQB (os mesmos números usados no combate e na defesa) */
+/* fonte única: textos de equipamento derivados de EQUIP_STATS (os mesmos números usados no combate e na defesa) */
 export const fx1 = v => (+v).toFixed(1);
 export const aSpd = id => Math.round((.12 + (EV[id] | 0) * .03) * 100);
 export const baseTxt = id => {
-  const B = EQB[id];
+  const B = EQUIP_STATS[id];
   return B.d !== undefined ? 'Dano +' + B.d + ' · ' + fx1(1 / B.cd) + ' golpes/s' : 'Vida +' + B.h + ' · Bloqueio ' + B.b;
 };
 /* dano/s médio: inclui o crítico esperado e, na adaga, o sangramento esperado (15% por golpe, 25% do dano a cada 0.5s por 3s) */
@@ -81,7 +80,7 @@ export function gVerd(id) {
     ks = s[0] == 'w' ? ['dmg', 'dps'] : s[0] == 'c' ? ['spd'] : ['hp', 'blk'],
     u = ks.some(k => g(k) > 0),
     d = ks.some(k => g(k) < 0);
-  if (s[0] == 'w' && !!EQB[id].rng !== !!WPN().rng) return 0;
+  if (s[0] == 'w' && !!EQUIP_STATS[id].rng !== !!WPN().rng) return 0;
   return u && !d ? 1 : d && !u ? -1 : u && d ? 0 : null;
 }
 export const MAXL = 300;

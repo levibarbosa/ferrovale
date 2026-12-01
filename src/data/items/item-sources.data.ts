@@ -1,7 +1,9 @@
-// @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-
-
-export const SRC = {
+/**
+ * [CAMADA 1 · DADOS] Onde cada item é obtido (texto do compêndio).
+ * Catálogo declarativo: só dados, nenhuma lógica. Para adicionar um item, acrescente uma entrada
+ * (ícone = linhas de pixels; ver PixelIcon em contracts/items.types.ts).
+ */
+export const ITEM_SOURCES: Record<string, string> = {
   stE: 'Elites, Cavaleiros Negros, chefes e mímicos',
   stL: 'Chefes e elites (muito rara)',
   sword: 'Forja do Corvo Negro (vila)',
@@ -27,5 +29,5 @@ export const SRC = {
   heart: 'Chefes, baús, mímicos, antiquários',
   rune: 'Chefes, baús, mímicos, antiquários',
   phoenix: 'Chefes, baús, mímicos, antiquários',
-  crown: 'Chefes, baús, mímicos, antiquários'
+  crown: 'Chefes, baús, mímicos, antiquários',
 };

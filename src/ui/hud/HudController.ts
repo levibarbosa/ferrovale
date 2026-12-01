@@ -6,8 +6,8 @@ import { TOUCH } from '../../core/InputManager';
 import { rnd } from '../../core/Random';
 import { CFG, STORAGE_KEYS, save, storage } from '../../core/SaveManager';
 import { MT } from '../../data/enemies/forest-mobs.data';
-import { SL } from '../../data/items/armor.data';
-import { HBOK } from '../../data/items/consumables.data';
+import { EQUIP_SLOTS } from '../../data/items/armor.data';
+import { HOTBAR_ELIGIBLE } from '../../data/items/consumables.data';
 import { THN } from '../../data/world/dungeons.data';
 import { COSY, SINY, VPH, resize } from '../../presentation/SceneManager';
 import { P } from '../../presentation/art/ItemIcons';
@@ -98,7 +98,7 @@ export function hud() {
   const hn = HBN();
   document.documentElement.style.setProperty('--hbn', hn + 1);
   for (let k = 0; k < 10; k++) if (HB[k] && !own[HB[k]]) HB[k] = null;
-  for (const id of HBOK) if (own[id] && !HB.slice(0, hn).includes(id) && !HBX.has(id)) {
+  for (const id of HOTBAR_ELIGIBLE) if (own[id] && !HB.slice(0, hn).includes(id) && !HBX.has(id)) {
     const k = HB.slice(0, hn).indexOf(null);
     if (k < 0) break;
     const o = HB.indexOf(id);
@@ -107,7 +107,7 @@ export function hud() {
   }
   store.hotbarDisplay = HB.slice(0, hn);
   {
-    const ex = INV.filter(i => own[i.id] && !RARE.includes(i) && !HBOK.includes(i.id) && !store.hotbarDisplay.includes(i.id) && !SL.some(([k]) => eq(k) == i.id));
+    const ex = INV.filter(i => own[i.id] && !RARE.includes(i) && !HOTBAR_ELIGIBLE.includes(i.id) && !store.hotbarDisplay.includes(i.id) && !EQUIP_SLOTS.some(([k]) => eq(k) == i.id));
     for (let k = 0; k < hn && ex.length; k++) if (!store.hotbarDisplay[k]) store.hotbarDisplay[k] = ex.shift().id;
   }
   const nh = ['hp', 'hp2', 'bread', 'apple', 'herb'].reduce((a, i) => a + cnt(i), 0),

@@ -2,14 +2,13 @@
 import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { save } from '../../core/SaveManager';
-import { UG, UPG } from '../../data/items/forge.data';
-import { RNM } from '../../data/items/rarity.data';
-import { EQB } from '../../data/items/weapons.data';
+import { ALCHEMY_RECIPES, FORGE_GOLD, FORGE_UPGRADES, SMITH_RECIPES } from '../../data/items/forge.data';
+import { RARITY_NAMES } from '../../data/items/rarity.data';
 import { calcM, itDmg, itHp } from '../combat/DamageCalculator';
 import { EV, cnt, eq, has, mt, own, slotOf, up } from './InventorySystem';
-import { INV, shops } from './ItemCatalog';
+import { EQUIP_STATS, INV, shops } from './ItemCatalog';
 export const upRow = k => {
-  const [nm, mm, bn] = UPG[k],
+  const [nm, mm, bn] = FORGE_UPGRADES[k],
     L = (up[k] | 0) + 1,
     it = INV.find(i => i.id == k);
   if (!own[k]) return {
@@ -31,15 +30,15 @@ export const upRow = k => {
     [mm]: L + 2
   };
   if (L == 3) m.gem = 1;
-  const w = EQB[k].d !== undefined,
+  const w = EQUIP_STATS[k].d !== undefined,
     cv = w ? itDmg(k) : itHp(k),
     nv = cv + (w ? 2 : slotOf(k)[0] == 'a' ? 3 : 2);
   return {
     n: nm + ' +' + L,
     d: bn + ' (' + (w ? 'dano' : 'vida') + ' do item +' + cv + ' → +' + nv + ') · ' + mt(m),
     u: it.u,
-    price: UG[L - 1],
-    ok: has(m) && store.gold >= UG[L - 1],
+    price: FORGE_GOLD[L - 1],
+    ok: has(m) && store.gold >= FORGE_GOLD[L - 1],
     m,
     go() {
       up[k] = (up[k] | 0) + 1;
@@ -59,7 +58,7 @@ const crRow = (id, m, g) => {
   return {
     id,
     n: it.n,
-    d: (it.r ? RNM[it.r] + ' · ' : '') + mt(m),
+    d: (it.r ? RARITY_NAMES[it.r] + ' · ' : '') + mt(m),
     u: it.u,
     price: g,
     ok: has(m) && store.gold >= g,
@@ -70,32 +69,12 @@ const crRow = (id, m, g) => {
     }
   };
 };
-export const RECF = [() => upRow(eq('w') || 'sword'), () => upRow(eq('s') || 'shield'), () => upRow(eq('a') || 'armor'), () => crRow('vamp', {
-  pelt: 4,
-  fang: 4,
-  gem: 1
-}, 300), () => crRow('boots', {
-  silk: 4,
-  wing: 4,
-  gem: 1
-}, 320)];
-export const RECA = [() => crRow('hp2', {
-  herb: 2,
-  goo: 2
-}, 15), () => crRow('tonic', {
-  wing: 2,
-  bone: 1,
-  herb: 1
-}, 25), () => crRow('bomb', {
-  goo: 2,
-  ore: 1
-}, 10), () => crRow('speed', {
-  ecto: 1,
-  herb: 1
-}, 8), () => crRow('hp', {
-  silk: 1,
-  herb: 1
-}, 4)];
+/** Converte uma receita declarativa (data/items/forge.data.ts) na função que monta a linha da loja. */
+const recipeRow = r => r.kind == 'upgrade' ? () => upRow(eq(r.slot) || r.fallback) : () => crRow(r.id, r.mats, r.gold);
+/** Receitas do ferreiro/armeiro. */
+export const RECF = SMITH_RECIPES.map(recipeRow);
+/** Receitas da alquimista/herbalista. */
+export const RECA = ALCHEMY_RECIPES.map(recipeRow);
 export const evCost = id => {
   const n = EV[id] | 0;
   return n >= 5 ? null : n < 3 ? {
@@ -150,6 +129,5 @@ export function evolve(id) {
 
 /** Fase de inicialização (ordem global definida em main.ts). */
 export function boot() {
-  shops[0].rec = RECF;
-  shops[1].rec = RECA;
+  for (const s of shops) if (typeof s.rec == 'string') s.rec = s.rec == 'smith' ? RECF : RECA;
 }

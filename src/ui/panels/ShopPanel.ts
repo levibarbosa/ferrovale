@@ -3,7 +3,7 @@ import { store } from '../../core/GameStore';
 import { keys } from '../../core/InputManager';
 import { ri } from '../../core/Random';
 import { save } from '../../core/SaveManager';
-import { RNM } from '../../data/items/rarity.data';
+import { RARITY_NAMES } from '../../data/items/rarity.data';
 import { MCL } from '../../data/world/mercenaries.data';
 import { dress } from '../../presentation/EntityRenderer';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
@@ -34,7 +34,7 @@ export function drawShop() {
   $('mul').textContent = store.shopMode == 2 ? 'Forja: materiais de monstros e dungeons' : 'Compra ×' + (cur.buyM * (1 - disc())).toFixed(2) + ' · Venda ×' + cur.sellM.toFixed(2) + (disc() ? ' · Amigo -' + Math.round(disc() * 100) + '%' : '');
   $('mode').textContent = ['VENDER (TAB)', cur.rec ? 'FORJAR (TAB)' : 'COMPRAR (TAB)', 'COMPRAR (TAB)'][store.shopMode];
   $('buy').textContent = ['COMPRAR', 'VENDER', 'FORJAR'][store.shopMode] + ' (ENTER)';
-  $('sl').innerHTML = l.length ? l.map((it, i) => `<div class="row${i == store.shopSel ? ' on' : ''}${store.shopMode == 2 && !it.ok ? ' dim' : ''}" data-i="${i}"><img src="${it.u}"><div><b class="${it.r ? 'r' + it.r : ''}">${it.n}${it.r ? `<span class="tag">${RNM[it.r]}</span>` : ''}${store.shopMode == 0 && !isEqd(it.id) ? vTag(it.id) : ''}</b><small>${store.shopMode == 1 ? 'Você tem ×' + own[it.id] : it.d}${store.shopMode == 0 && i == store.shopSel && slotOf(it.id) && !isEqd(it.id) ? '<br><span style="color:#9ad0ff">Se equipar: ' + cmpHTML(it.id) + '</span>' : ''}</small></div><span>${store.shopMode == 2 ? it.price ? it.price + ' G' : '' : store.shopMode == 1 ? '+' + sellP(it) + ' G' : it.s ? buyP(it) + ' G' + (own[it.id] ? ' ×' + own[it.id] : '') : own[it.id] ? '✔ POSSUI' : buyP(it) + ' G'}</span></div>`).join('') : '<div class="row"><div><small>Nada para vender.</small></div></div>';
+  $('sl').innerHTML = l.length ? l.map((it, i) => `<div class="row${i == store.shopSel ? ' on' : ''}${store.shopMode == 2 && !it.ok ? ' dim' : ''}" data-i="${i}"><img src="${it.u}"><div><b class="${it.r ? 'r' + it.r : ''}">${it.n}${it.r ? `<span class="tag">${RARITY_NAMES[it.r]}</span>` : ''}${store.shopMode == 0 && !isEqd(it.id) ? vTag(it.id) : ''}</b><small>${store.shopMode == 1 ? 'Você tem ×' + own[it.id] : it.d}${store.shopMode == 0 && i == store.shopSel && slotOf(it.id) && !isEqd(it.id) ? '<br><span style="color:#9ad0ff">Se equipar: ' + cmpHTML(it.id) + '</span>' : ''}</small></div><span>${store.shopMode == 2 ? it.price ? it.price + ' G' : '' : store.shopMode == 1 ? '+' + sellP(it) + ' G' : it.s ? buyP(it) + ' G' + (own[it.id] ? ' ×' + own[it.id] : '') : own[it.id] ? '✔ POSSUI' : buyP(it) + ' G'}</span></div>`).join('') : '<div class="row"><div><small>Nada para vender.</small></div></div>';
 }
 export const say = t => $('say').textContent = t;
 export function openShop(s) {

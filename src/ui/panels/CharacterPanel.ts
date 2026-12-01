@@ -2,7 +2,7 @@
 import { store } from '../../core/GameStore';
 import { keys } from '../../core/InputManager';
 import { wipeSave } from '../../core/SaveManager';
-import { SL } from '../../data/items/armor.data';
+import { EQUIP_SLOTS } from '../../data/items/armor.data';
 import { MCL } from '../../data/world/mercenaries.data';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
 import { MER, dismissAsk, mBlk, mDmg, mMhp, upCostM, upMerc, wage } from '../../simulation/ai/AllySystem';
@@ -21,7 +21,7 @@ export function chrDraw() {
       return '<span class="pips">' + [1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? k > 3 ? 'lg' : 'on' : ''}"></i>`).join('') + '</span>';
     };
   let h = `<div class="cst"><span>Nível <b>${store.level}</b>/${MAXL}</span><div class="bar"><i style="width:${store.level >= MAXL ? 100 : store.xp / nx * 100}%"></i></div><span style="font-size:var(--fsx)">${store.level >= MAXL ? 'MÁX.' : store.xp + '/' + nx + ' XP'}</span></div><h2>EQUIPAMENTO</h2><div class="eqg">`;
-  for (const [k, lab, L3] of SL) {
+  for (const [k, lab, L3] of EQUIP_SLOTS) {
     const id = eq(k),
       it = id && INV.find(i => i.id == id),
       c = id && evCost(id),

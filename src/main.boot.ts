@@ -58,7 +58,8 @@ export function runBootSequence() {
   loadSettings();
   HudController.boot1();
   SceneManager.boot2();
-  ItemIcons.boot1();
+  ItemCatalog.buildCatalog(); // catálogo + ícones (sem RNG: posição livre, mas antes da vila usar os ícones)
+  ItemIcons.decorateItemIcons();
   Textures.boot();
   CharacterSprites.boot1();
   SceneManager.boot3();
@@ -81,13 +82,6 @@ export function runBootSequence() {
   SceneManager.boot5();
   HudController.boot2();
   SceneManager.boot6();
-  ItemIcons.boot2();
-  ItemCatalog.boot1();
-  ItemIcons.boot3();
-  ItemCatalog.boot2();
-  ItemIcons.boot4();
-  ItemCatalog.boot3();
-  ItemIcons.boot5();
   CraftingSystem.boot();
   Village.boot6();
   ShopPanel.boot1();
@@ -136,7 +130,7 @@ export function runBootSequence() {
   BackpackGrid.boot();
   EquipmentPanel.boot();
   ItemTooltip.boot();
-  ItemCatalog.boot4();
+  ItemCatalog.appendStatTexts();
   PausePanel.boot();
   InputBindings.boot4();
   CharacterPanel.boot();
@@ -149,11 +143,8 @@ export function runBootSequence() {
   InteriorBuilder.boot();
   HudController.boot8();
   ParticlePool.boot3();
-  ItemIcons.boot6();
-  ItemCatalog.boot5();
   InventorySystem.boot3();
   Housing.boot();
-  ItemCatalog.boot6();
   CharacterSprites.boot2();
   AllySystem.boot();
   SynthAudioEngine.boot();
