@@ -1,0 +1,22 @@
+{
+  "name": "ferrovale",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Ferrovale — RPG de ação isométrico em pixel art (Three.js + TypeScript).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
+  },
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.128.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}
