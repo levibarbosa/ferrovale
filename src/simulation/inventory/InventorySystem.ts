@@ -14,17 +14,24 @@ import { INV, RARE } from './ItemCatalog';
 import { stop } from '../physics/MovementSystem';
 import { exitD, inD } from '../world/Dungeon';
 import { HST, baseSpot, travelTo } from '../world/Housing';
+import type { Stats } from '../../contracts/entities.types';
+import type { EquipSlot } from '../../contracts/items.types';
 
 /* jogador */
-export const own = {};
-export const KT = {};
-export let SEEN;
-export const st = {
+/** Quantidade possuída por id (inclui equipados e relíquias). */
+export const own: Record<string, number> = {};
+/** Abates por tipo de inimigo (bestiário). */
+export const KT: Record<number, number> = {};
+/** Tipos de inimigo já vistos. */
+export let SEEN: Set<number>;
+/** Atributos distribuídos. */
+export const st: Stats = {
   vit: 0,
   str: 0,
   agi: 0
 };
-export const up = {
+/** Nível de forja (+0..+3) por item. */
+export const up: Record<string, number> = {
   sword: 0,
   shield: 0,
   armor: 0,
@@ -36,13 +43,18 @@ export const up = {
   dagger: 0,
   thorns: 0
 };
-export const EQ = {};
-export const EV = {};
-export const eq = k => EQ[k] && own[EQ[k]] ? EQ[k] : null;
-export const HB = [null, null, null, null, null, null, null, null, null, null];
+/** Equipado por espaço ('-' = desequipado de propósito). */
+export const EQ: Partial<Record<EquipSlot, string>> = {};
+/** Evolução (0..5) por item. */
+export const EV: Record<string, number> = {};
+/** Id equipado no espaço `k`, se ainda possuído. */
+export const eq = (k: EquipSlot): string | null => EQ[k] && own[EQ[k]!] ? EQ[k]! : null;
+/** Barra rápida (10 posições). */
+export const HB: (string | null)[] = [null, null, null, null, null, null, null, null, null, null];
 export const HBN = () => own.belt ? 10 : 8;
 export let HBX;
-export const slotOf = id => EQUIP_SLOTS.find(x => x[2].includes(id));
+/** Espaço de equipamento ao qual o item pertence. */
+export const slotOf = (id: string): [EquipSlot, string, string[]] | undefined => EQUIP_SLOTS.find(x => x[2].includes(id));
 export const autoEq = () => {
   for (const [k,, L3] of EQUIP_SLOTS) if (!eq(k) && EQ[k] !== '-') {
     const o = L3.filter(i => own[i]);
@@ -57,7 +69,7 @@ export const cnt = id => own[id] | 0;
 export const has = m => Object.entries(m).every(([k, v]) => cnt(k) >= v);
 export const mt = m => Object.entries(m).map(([k, v]) => MATERIAL_SHORT_NAMES[k] + ' ' + cnt(k) + '/' + v).join(' · ');
 /* bolsa: 32 espaços · cada item diferente ocupa 1 · pilhas ocupam 1 · equipados e relíquias não ocupam */
-export const isEqd = id => EQUIP_SLOTS.some(([k]) => eq(k) == id);
+export const isEqd = (id: string): boolean => EQUIP_SLOTS.some(([k]) => eq(k) == id);
 export const BAGN = 32;
 export const PEND = {};
 export const isRel = id => RARE.some(i => i.id == id);

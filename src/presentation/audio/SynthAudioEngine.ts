@@ -6,6 +6,11 @@ import { MT } from '../../simulation/ai/Bestiary';
 import { biome } from '../../simulation/world/ChunkGenerator';
 import { inD } from '../../simulation/world/Dungeon';
 
+/** Variação aleatória de pitch dos efeitos sonoros (fração: .1 = ±10%). */
+export const PITCH_VARIATION = .1;
+/** Efeitos de interface/jingles que mantêm o pitch exato (melodias e cliques consistentes). */
+const PITCH_FIXED = new Set(['ui', 'level', 'sting', 'loot', 'chest', 'heal', 'buy', 'talk']);
+
 /* ===== áudio =====
    Sem arquivos no projeto: trilhas e efeitos são SINTETIZADOS em tempo real (Web Audio), não são gravações.
    Para usar arquivos próprios, preencha AUDIO_ASSETS com caminhos relativos (ex.: 'audio/vila.ogg'); se o arquivo
@@ -75,7 +80,11 @@ export function boot() {
       g.gain.linearRampToValueAtTime(v, t + a);
       g.gain.exponentialRampToValueAtTime(.0006, t + a + d);
     };
+    /** variação de pitch do efeito em execução (1 = original); a música sempre usa 1 */
+    let pitch = 1;
     const tone = (dst, ty, f, t, a, d, v, f2, det) => {
+      f *= pitch;
+      if (f2) f2 *= pitch;
       const o = C.createOscillator(),
         g = C.createGain();
       o.type = ty;
@@ -89,6 +98,8 @@ export function boot() {
       o.stop(t + a + d + .05);
     };
     const nz = (dst, t, a, d, v, ft, f, f2, q) => {
+      f *= pitch;
+      if (f2) f2 *= pitch;
       const s = C.createBufferSource(),
         fl = C.createBiquadFilter(),
         g = C.createGain();
@@ -495,12 +506,20 @@ export function boot() {
         if (SB[id]) {
           const s = C.createBufferSource();
           s.buffer = SB[id];
+          s.playbackRate.value = PITCH_FIXED.has(id) ? 1 : 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
           s.connect(SG);
           s.start();
           return;
         }
         const f = SFX[id];
-        if (f) f(SG, t + .005);
+        if (!f) return;
+        // ±10% de pitch a cada disparo: golpes e passos repetidos não soam mecânicos
+        pitch = PITCH_FIXED.has(id) ? 1 : 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
+        try {
+          f(SG, t + .005);
+        } finally {
+          pitch = 1;
+        }
       },
       ctx(B, dt) {
         if (!C) return;

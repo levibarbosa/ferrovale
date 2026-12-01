@@ -98,7 +98,7 @@ export function runBootSequence() {
   Sprites.boot2();
   MovementSystem.boot2();
   readEarlySave();
-  ChunkGenerator.boot1();
+  ChunkGenerator.initWorldSeed();
   Props3D.boot3();
   SpatialGrid.boot();
   ChunkRenderer.boot1();
@@ -106,7 +106,6 @@ export function runBootSequence() {
   Vegetation.boot3();
   TerrainTiles.boot2();
   ChunkRenderer.boot2();
-  ChunkGenerator.boot2();
   ChunkRenderer.boot3();
   WorldEvents.boot();
   ChunkRenderer.boot4();
