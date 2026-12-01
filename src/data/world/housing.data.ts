@@ -1,6 +1,6 @@
-// @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-
-
+/**
+ * [CAMADA 1 · DADOS] Casas do jogador: capacidade do baú por nível e custos de melhoria.
+ */
 export const HCAP = [0, 36, 72, 120];
 export const HUP = [null, {
   g: 1500,

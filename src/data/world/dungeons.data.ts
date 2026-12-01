@@ -1,6 +1,6 @@
-// @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-
-
+/**
+ * [CAMADA 1 · DADOS] Masmorras e interiores: temas, nomes, cor da luz e luz ambiente por tema.
+ */
 export const THK = ['gruta', 'cripta', 'mina'];
 export const THN = {
   gruta: 'Gruta',

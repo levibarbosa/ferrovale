@@ -1,6 +1,6 @@
-// @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-
-
+/**
+ * [CAMADA 1 · DADOS] Classes de mercenários contratáveis na Guilda: vida/dano relativos, recarga, preço base, visual e nomes.
+ */
 export const MCL = [{
   k: 'tank',
   n: 'Escudeiro',

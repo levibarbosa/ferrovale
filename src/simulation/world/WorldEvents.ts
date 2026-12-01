@@ -4,7 +4,7 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { save } from '../../core/SaveManager';
-import { MT, NMT, RPOOL } from '../../data/enemies/forest-mobs.data';
+import { BIOME_SPAWNS } from '../../data/enemies/spawn-tables.data';
 import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
 import { NMS, VK } from '../../data/world/npcs.data';
 import { DY, mkNPC, sh } from '../../presentation/EntityRenderer';
@@ -15,6 +15,7 @@ import { add3, chest3, glowC, openLid } from '../../presentation/world/Props3D';
 import { NP } from '../../presentation/world/Village';
 import { mercPow } from '../ai/AllySystem';
 import { mkMon, pickW } from '../ai/BehaviorRunner';
+import { MT, NMT } from '../ai/Bestiary';
 import { gainXp, mdg } from '../combat/CombatSystem';
 import { dmgNow, xpNext } from '../combat/DamageCalculator';
 import { bagFits, cnt, own } from '../inventory/InventorySystem';
@@ -131,7 +132,7 @@ export function startEv() {
   } else if (u < .6) {
     const p = evSpot(12, 16);
     if (!p) return;
-    const ty = pickW(RPOOL[biome(p[0], p[1])], L);
+    const ty = pickW(BIOME_SPAWNS[biome(p[0], p[1])], L);
     mkElite(ty, p[0], p[1], L, '#ff5040');
     bus.emit('ui:banner', {
       title: 'CAMPEÃO À VISTA',
@@ -158,7 +159,7 @@ export function startEv() {
     WCH.push(c);
     for (let i = 0; i < 2; i++) {
       const q = freeNear(p[0] + (rnd() - .5) * 4, p[1] + (rnd() - .5) * 4, 2);
-      mkMon(pickW(RPOOL[biome(p[0], p[1])], L), {
+      mkMon(pickW(BIOME_SPAWNS[biome(p[0], p[1])], L), {
         x: p[0],
         z: p[1],
         lv: L,

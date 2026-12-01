@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
-import { MT, POOL, RPOOL } from '../../data/enemies/forest-mobs.data';
+import { BIOME_SPAWNS, DUNGEON_SPAWNS, NIGHT_SPAWN } from '../../data/enemies/spawn-tables.data';
 import { updChunks } from '../../presentation/ChunkRenderer';
 import { rmSp, sh } from '../../presentation/EntityRenderer';
 import { SMAT, scene, spr } from '../../presentation/SceneManager';
@@ -11,6 +11,7 @@ import { sheet } from '../../presentation/art/CharacterSprites';
 import { rep } from '../../presentation/art/PixelCanvas';
 import { NP } from '../../presentation/world/Village';
 import { MER, mTgt, mercHurt, mercTp, mercUpd, sumHurt, sumUpd } from './AllySystem';
+import { MT } from './Bestiary';
 import { clearPJ, hurt, kill, mdg, pjUpd, rmMon, shoot } from '../combat/CombatSystem';
 import { calcM, lvB } from '../combat/DamageCalculator';
 import { SEEN, own } from '../inventory/InventorySystem';
@@ -32,7 +33,7 @@ export const pickW = (A, lv) => {
   for (const p of F) if ((r -= p[2]) < 0) return p[0];
   return F[0][0];
 };
-export const pickT = (th, lv) => pickW(POOL[th] || POOL.gruta, lv);
+export const pickT = (th, lv) => pickW(DUNGEON_SPAWNS[th] || DUNGEON_SPAWNS.gruta, lv);
 function spawnM(c) {
   for (let i = 0; i < 25; i++) {
     const a = rnd() * 6.28,
@@ -210,7 +211,7 @@ export function worldUpd(dt, rdt) {
         z = store.playerZ + Math.sin(a) * r;
       if (Math.hypot(x, z) < 38 || hit(x, z) || nhit(x, z)) continue;
       const lv = danger(x, z),
-        ty = pickW(RPOOL[biome(x, z)].concat(store.daylight < .35 ? [[11, 1, 3]] : []), lv),
+        ty = pickW(BIOME_SPAWNS[biome(x, z)].concat(store.daylight < .35 ? NIGHT_SPAWN : []), lv),
         pk = ty == 9 || ty == 18 || ty == 25 ? 1 + ri(3) : 1;
       for (let j = 0; j < pk; j++) {
         const xx = x + (rnd() - .5) * 2.5,

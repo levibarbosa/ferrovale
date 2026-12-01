@@ -3,6 +3,7 @@ import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { SOCIAL, zones } from '../../data/world/npcs.data';
 import { NP } from '../../presentation/world/Village';
+import { own } from '../inventory/InventorySystem';
 import { fdir, findPath, fp, sdir } from '../physics/MovementSystem';
 import { hit } from '../world/SpatialGrid';
 import { PH } from '../world/WorldClock';
@@ -145,3 +146,9 @@ export function npcUpd(n, dt) {
   }
 }
 /* diálogo */
+
+/** Comentário condicional de um aldeão (data/world/npcs.data.ts → reacts): primeiro item possuído vence. */
+export const villagerReact = v => v.reacts ? () => {
+  for (const [id, line] of v.reacts) if (own[id]) return line;
+  return 0;
+} : 0;

@@ -1,5 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
-import { G, R, mk, tx } from './PixelCanvas';
+import { G, R, mk, tint, tx } from './PixelCanvas';
+import { MT } from '../../simulation/ai/Bestiary';
 
 let slimeC;
 export let slT;
@@ -160,4 +161,13 @@ export function boot() {
     }
     return c;
   })());
+}
+
+/** Anexa a textura de cada tipo de inimigo com folha de sprite (`q.cv`), inclusive as tingidas. */
+export function decorateEnemySprites() {
+  const base = { slime: slT, bat: batT, spider: spT2, wolf: wolfT, ghost: ghT, golem: golT, mimic: mimT };
+  for (const q of MT) {
+    if (!q.sheet) continue;
+    q.cv = typeof q.sheet == 'string' ? base[q.sheet] : tx(tint(base[q.sheet.tintOf].image, q.sheet.color, q.sheet.alpha));
+  }
 }

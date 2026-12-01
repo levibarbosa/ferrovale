@@ -76,18 +76,20 @@ export interface PersonPalette {
   big?: 0 | 1;
 }
 
-/** Visual de um tipo de inimigo: humanoide (paleta) ou folha de sprite de 2 quadros. */
-export type EnemyLook = { kind: 'person'; palette: PersonPalette } | { kind: 'sheet'; sheet: string };
+/** Folha de sprite de inimigo: nome de uma folha base ou versão tingida de outra. */
+export type EnemySheet = string | { tintOf: string; color: string; alpha: number };
 
 /**
- * Definição de um tipo de inimigo (catálogo em data/enemies). O índice no catálogo é o id
- * persistido em saves (bestiário/abates), então NUNCA reordene: só acrescente no fim.
+ * Definição de um tipo de inimigo (catálogo em data/enemies). O id é o índice persistido em
+ * saves (bestiário/abates): NUNCA reordene nem reutilize — só acrescente no fim.
  */
 export interface EnemyDef {
   /** índice estável do tipo */
   id: number;
   /** nome no bestiário (vazio para chefes, que usam `name`) */
   label: string;
+  /** onde encontrar (texto do bestiário) */
+  habitat: string;
   /** nome de chefe/elite exibido na barra superior */
   name?: string;
   hp: number;
@@ -95,7 +97,7 @@ export interface EnemyDef {
   sp: number;
   dmg: number;
   /** faixa de ouro por nível [mín, máx] */
-  gd: [number, number];
+  gd: number[];
   /** id do material que pode cair */
   lt: string;
   /** chance de queda do material (0..1) */
@@ -103,7 +105,9 @@ export interface EnemyDef {
   /** tamanho do sprite em pixels */
   w: number;
   h: number;
-  look: EnemyLook;
+  /** visual: folha de sprite OU paleta de humanoide */
+  sheet?: EnemySheet;
+  pal?: PersonPalette;
   /** escala do sprite */
   sc?: number;
   /** alcance de aggro */
@@ -118,27 +122,25 @@ export interface EnemyDef {
   al?: number;
   /** XP fixo (chefes) */
   xp?: number;
-  boss?: 0 | 1;
+  boss?: number;
   /** tipo dos lacaios invocados ao enfurecer (chefes) */
   mn?: number;
-  fly?: 0 | 1;
-  poi?: 0 | 1;
+  fly?: number;
+  poi?: number;
   /** não é empurrado */
-  heavy?: 0 | 1;
+  heavy?: number;
   /** espelha o sprite conforme a direção */
-  flip?: 0 | 1;
+  flip?: number;
   /** atirador: distância que tenta manter, cadência e velocidade do projétil, rajada */
-  shoot?: 0 | 1;
+  shoot?: number;
   keep?: number;
   rate?: number;
   ps?: number;
   vol?: number;
   /** investida (Cavaleiro Negro) */
-  knight?: 0 | 1;
+  knight?: number;
   /** chance de relíquia ao morrer */
   rare?: number;
-  /** onde encontrar (texto do bestiário) */
-  habitat: string;
 }
 
 /** Instância viva de inimigo (campos curtos herdados do código original). */

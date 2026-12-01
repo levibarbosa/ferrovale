@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { store } from '../core/GameStore';
 import { drng, ri, rnd } from '../core/Random';
 import { CFG } from '../core/SaveManager';
-import { WCOL } from '../data/world/biomes.data';
+import { BIOME_FLORA, WCOL } from '../data/world/biomes.data';
 import { THK } from '../data/world/dungeons.data';
 import { COLS, KINDS, LINES, NMS, PALS, TIT } from '../data/world/npcs.data';
 import { mkNPC, rmSp, sh } from './EntityRenderer';
@@ -255,12 +255,13 @@ function genChunk(ca, cb) {
       if (anyW && !wAt(x, z) && (b == 6 || b < 2 || b == 8) && v < .45 && !inRoad(x, z)) spr(reedsC, x, z);
       continue;
     }
-    const den = [.06 + .16 * n, .3 + .6 * n, .25 + .5 * n, .07, .14 + .24 * n, .035, .2 + .3 * n, .09, .28 + .4 * n, .045 + .04 * n][b];
+    const flora = BIOME_FLORA[b],
+      den = flora.base + flora.noise * n;
     if (v < den) {
       const c = b == 1 ? rnd() < .18 ? pineC : trees[ri(2)] : b == 2 ? rnd() < .2 ? deadC : darkT[ri(2)] : b == 3 ? rnd() < .5 ? pineC : deadC : b == 4 ? rnd() < .82 ? snowPine : snowDead : b == 5 ? anyW && wNear(x, z, 3) ? palmC : rnd() < .75 ? cactusC : deadC : b == 6 ? rnd() < .18 ? deadC : willowT[ri(2)] : b == 7 ? burntC : b == 8 ? rnd() < .14 ? trees[ri(2)] : cherryT[ri(2)] : b == 9 ? rnd() < .2 ? deadC : acaciaC : rnd() < .3 ? autT : trees[ri(2)];
       plant(tvar(c, x, z), x, z, .45);
       trs.push([x, z, b]);
-    } else if (v < den + [.1, .08, .07, .16, .1, .1, .12, .15, .1, .12][b]) {
+    } else if (v < den + flora.secondary) {
       sec.push([x, z, b]);
       if (b == 3) plant(rnd() < .3 ? oreRC : boulderC, x, z, .45);else if (b == 2) spr(rnd() < .5 ? mushC : mush2, x, z);else if (b == 4) plant(rnd() < .4 ? iceCryC : snowRockC, x, z, .45);else if (b == 5) {
         if (rnd() < .6) plant(sandRockC, x, z, .45);else spr(bonesC, x, z);

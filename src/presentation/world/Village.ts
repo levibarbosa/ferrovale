@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { gameLoop } from '../../core/GameLoop';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
-import { RPAL, sk } from '../../data/world/npcs.data';
+import { RPAL, VILLAGERS } from '../../data/world/npcs.data';
 import { mkNPC, sh } from '../EntityRenderer';
 import { COS, COSY, PPU, SIN, YAW, box, flat, lam, scene, spr, tvar } from '../SceneManager';
 import { person } from '../art/CharacterSprites';
@@ -14,7 +14,7 @@ import { cobT, floorT, roofRed, roofSlate, roofThatch, roofWood, woodT } from '.
 import { trees, tufts } from '../art/Vegetation';
 import { house, lpool, mkStall, prop, regHouse, roofMesh } from './Buildings';
 import { IA, barrelC, crateC, glowC, lampC } from './Props3D';
-import { own } from '../../simulation/inventory/InventorySystem';
+import { villagerReact } from '../../simulation/ai/NpcBehavior';
 import { shops } from '../../simulation/inventory/ItemCatalog';
 import { HOUSES } from '../../simulation/world/Housing';
 import { hs, walls } from '../../simulation/world/SpatialGrid';
@@ -234,74 +234,15 @@ export function boot6() {
 
 /** Fase de inicialização (ordem global definida em main.ts). */
 export function boot7() {
-  NP = [['Aldrin, o Velho', {
-    body: '#6b4a2e',
-    belt: '#3a2a1a',
-    boot: '#3a2a1a',
-    skin: '#e0b090',
-    hair: '#cfcfcf',
-    beard: '#cfcfcf',
-    hs: 'bald',
-    prop: 'cane'
-  }, ['Ah, um jovem cavaleiro! Ferrovale já foi um forte, sabia?', 'Dizem que o Corvo Negro forjou a primeira espada aqui mesmo.', 'Cuide bem das suas botas, a estrada é longa.'], 0, () => own.lantern ? 'Uma lanterna! Ótima para as noites em Ferrovale.' : 0], ['Lyra, a Padeira', {
-    body: '#b3562d',
-    belt: '#3a2a1a',
-    boot: '#4a3020',
-    ...sk,
-    hair: '#3a2418',
-    apron: '#f0e0b8',
-    hs: 'bun',
-    dress: 1,
-    hat: 'scarf',
-    hatc: '#f4ecd8'
-  }, ['Bom dia! Acordo antes do sol para assar o pão.', 'O Tobias vende o meu pão, mas cobra caro demais!'], 10, () => own.bread ? 'Comprou pão? Espero que seja o meu, hein!' : 0], ['Corvin, o Guarda', {
-    body: '#8a96a6',
-    belt: '#3a2a1a',
-    boot: '#3a3a46',
-    ...sk,
-    hair: '#5a3418',
-    helm: '#b4bfcb',
-    plume: '#3a6ab0',
-    cape: '#3a5a90',
-    sword: 1,
-    arm: 'mail',
-    tab: '#3a5a90',
-    prop: 'spear'
-  }, ['Mantenho a paz na vila. Nada de confusão, entendeu?', 'Se ouvir lobos ao norte, me avise.'], 0, () => own.armor ? 'Essa armadura é digna da guarda!' : own.sword ? 'Bela espada. Use com sabedoria.' : 0], ['Mira', {
-    body: '#3a8a5a',
-    belt: '#2a3a1a',
-    boot: '#4a3020',
-    ...sk,
-    hair: '#c8642a',
-    hs: 'long',
-    dress: 1
-  }, ['A Mirta faz poções incríveis, mas o cheiro...', 'Achei estas moedas no mercado. Fique com elas!'], 25, () => own.hp ? 'Uma poção de vida? Sábio da sua parte.' : 0], ['Tomás, o Fazendeiro', {
-    body: '#a08a3a',
-    belt: '#4a2f18',
-    boot: '#4a3020',
-    ...sk,
-    hair: '#c8a040',
-    hat: 'straw',
-    hatc: '#e0c070'
-  }, ['As colheitas foram boas este ano.', 'Traga maçãs do Tobias e faremos uma torta!'], 0, () => own.apple ? 'Essas maçãs parecem ótimas!' : 0], ['Finn, o Bardo', {
-    body: '#7a3a8a',
-    belt: '#2a1a0e',
-    boot: '#2a1a0e',
-    ...sk,
-    hair: '#2a1a0e',
-    hat: 'cap',
-    hatc: '#c0392b',
-    prop: 'lute'
-  }, ['Lá lá lá... um herói entre nós!', 'Vou compor uma canção sobre você.'], 15, 0]].map(a => mkNPC(a));
+  NP = VILLAGERS.map(v => mkNPC([v.name, v.pal, v.lines, v.gift, villagerReact(v)]));
   {
-    const D = i => [VH[i].cx, VH[i].cz + VH[i].d / 2 + .9],
-      A = [[0, [-6, -3.5, -2, .5]], [4, [3, 9.4, 8, 10.5]], [6, [-19, 1.5, 19, 3.8], 'guard'], [5, [-3, -3.5, 4, .5]], [6, [-1, 5, 1, 16]], [0, [-4, -3.5, 4, .5], 'bard']];
+    const D = i => [VH[i].cx, VH[i].cz + VH[i].d / 2 + .9];
     NP.forEach((n, i) => {
-      const a = A[i];
-      if (a) {
-        n.home = D(a[0]);
-        n.work = a[1];
-        n.role = a[2] || '';
+      const v = VILLAGERS[i];
+      if (v) {
+        n.home = D(v.home);
+        n.work = v.work;
+        n.role = v.role || '';
       }
     });
   }

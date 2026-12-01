@@ -1,7 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { CFG } from '../../core/SaveManager';
-import { MT } from '../../data/enemies/forest-mobs.data';
 import { BIO } from '../../data/world/biomes.data';
 import { THN } from '../../data/world/dungeons.data';
 import { CHK } from '../../presentation/ChunkRenderer';
@@ -10,6 +9,7 @@ import { LVS } from '../../presentation/world/Caves';
 import { NP } from '../../presentation/world/Village';
 import { MER } from '../../simulation/ai/AllySystem';
 import { MON } from '../../simulation/ai/BehaviorRunner';
+import { MT } from '../../simulation/ai/Bestiary';
 import { shops } from '../../simulation/inventory/ItemCatalog';
 import { DA } from '../../simulation/physics/MovementSystem';
 import { CH, biome, danger } from '../../simulation/world/ChunkGenerator';

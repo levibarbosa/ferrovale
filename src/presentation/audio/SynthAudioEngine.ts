@@ -1,8 +1,8 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
 import { CFG } from '../../core/SaveManager';
-import { MT } from '../../data/enemies/forest-mobs.data';
 import { MON } from '../../simulation/ai/BehaviorRunner';
+import { MT } from '../../simulation/ai/Bestiary';
 import { biome } from '../../simulation/world/ChunkGenerator';
 import { inD } from '../../simulation/world/Dungeon';
 

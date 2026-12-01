@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { gameLoop } from '../../core/GameLoop';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
-import { BOSS } from '../../data/enemies/forest-mobs.data';
+import { DUNGEON_BOSSES } from '../../data/enemies/spawn-tables.data';
 import { THL } from '../../data/world/dungeons.data';
 import { sh } from '../EntityRenderer';
 import { COS, PPU, YAW, lam, scene, spr } from '../SceneManager';
@@ -477,7 +477,7 @@ export function genDG(c) {
     const q = CHS[i] && (rch(CHS[i][0], CHS[i][1]) ? CHS[i] : rp2(r));
     if (q) mkChest(q[0], q[1], 0).mim = rnd() < (lv > 1 ? .22 : .12);
   }
-  const BP = BOSS[th],
+  const BP = DUNGEON_BOSSES[th],
     bt = lv <= 1 ? BP[0] : lv == 2 ? BP[ri(2)] : BP[1],
     bq = rch(bx, bz + .2) ? [bx, bz + .2] : rp2(b) || [bx, bz + .2];
   store.dungeon.boss = mkMon(bt, {

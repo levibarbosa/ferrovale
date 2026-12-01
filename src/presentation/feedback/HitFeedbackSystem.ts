@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { bus } from '../../core/EventBus';
 import { gameLoop } from '../../core/GameLoop';
 import { store } from '../../core/GameStore';
-import { MT } from '../../data/enemies/forest-mobs.data';
 import { altM } from '../ChunkRenderer';
 import { dress, mkm } from '../EntityRenderer';
 import { SPC, YAW, scene } from '../SceneManager';
@@ -13,6 +12,7 @@ import { FT, burst } from './ParticlePool';
 import { mkRefresh } from '../world/Buildings';
 import { cgm } from '../world/Caves';
 import { glowC } from '../world/Props3D';
+import { MT } from '../../simulation/ai/Bestiary';
 import { CAVES, caveClr } from '../../simulation/world/Dungeon';
 import { HOUSES } from '../../simulation/world/Housing';
 

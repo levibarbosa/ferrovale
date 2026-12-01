@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { store } from '../core/GameStore';
 import { ri, rnd } from '../core/Random';
-import { MT } from '../data/enemies/forest-mobs.data';
 import { COSY, SG, SINY, SMAT, VPH, VPW, YAW, cam, dsp, qp, scene, spr, vv } from './SceneManager';
 import { person, sheet } from './art/CharacterSprites';
 import { G, R, T2, mk, tx } from './art/PixelCanvas';
@@ -14,6 +13,7 @@ import { GLM } from './world/InteriorBuilder';
 import { glowC } from './world/Props3D';
 import { NP } from './world/Village';
 import { MON } from '../simulation/ai/BehaviorRunner';
+import { MT } from '../simulation/ai/Bestiary';
 import { npcUpd, pick } from '../simulation/ai/NpcBehavior';
 import { eq, own } from '../simulation/inventory/InventorySystem';
 import { fdir, sdir } from '../simulation/physics/MovementSystem';

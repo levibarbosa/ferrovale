@@ -2,7 +2,6 @@
 import { store } from '../../core/GameStore';
 import { TOUCH, keys } from '../../core/InputManager';
 import { CFG, cfgSave, wipeSave } from '../../core/SaveManager';
-import { HAB, MT, NMT } from '../../data/enemies/forest-mobs.data';
 import { EQUIP_SLOTS } from '../../data/items/armor.data';
 import { FORGE_UPGRADES } from '../../data/items/forge.data';
 import { ITEM_SOURCES } from '../../data/items/item-sources.data';
@@ -15,6 +14,7 @@ import { hpkC } from '../../presentation/art/Sprites';
 import { AU } from '../../presentation/audio/SynthAudioEngine';
 import { NP, keeper, keepers } from '../../presentation/world/Village';
 import { MER } from '../../simulation/ai/AllySystem';
+import { HAB, MT, NMT } from '../../simulation/ai/Bestiary';
 import { MAXL, calcM, dmgNow, lvB, xpNext } from '../../simulation/combat/DamageCalculator';
 import { evCost, upRow } from '../../simulation/inventory/CraftingSystem';
 import { EV, KT, SEEN, cnt, eq, has, mt, own, up } from '../../simulation/inventory/InventorySystem';
