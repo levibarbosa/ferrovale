@@ -11,7 +11,7 @@ import { gameLoop } from './core/GameLoop';
 import { store } from './core/GameStore';
 import { consumeBuffered, tickInputBuffer } from './core/InputManager';
 import { runBootSequence } from './main.boot';
-import { updChunks } from './presentation/ChunkRenderer';
+import { installChunkListeners, updChunks } from './presentation/ChunkRenderer';
 import { syncMonsters, syncNpcs, syncPlayer, tintPlayer } from './presentation/EntityRenderer';
 import { render, updateCamera, updateLighting } from './presentation/SceneManager';
 import { installFeedbackListeners, updateWorldFx } from './presentation/feedback/HitFeedbackSystem';
@@ -26,6 +26,7 @@ import { mountLayout } from './ui/layout';
 
 mountLayout(document.getElementById('app')!);
 installFeedbackListeners();
+installChunkListeners();
 installHudListeners();
 runBootSequence();
 

@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { store } from '../../core/GameStore';
 import { mkm, sh } from '../EntityRenderer';
-import { PPU, TILT, YAW, box, flat, lam, scene, spr } from '../SceneManager';
+import { PPU, TILT, box, flat, lam, scene, spr } from '../SceneManager';
 import { G, R, T2, mk, tx } from '../art/PixelCanvas';
 import { cobT, floorT, gableCan } from '../art/Textures';
 import { CAPM, TIMB } from './Buildings';
 import { PG3, chestC, dbg, decal, tgm } from './DungeonBuilder';
 import { IA, MIR, MW, barrelC, col3, crateC, glowC, topTex } from './Props3D';
 import { PREFN } from './Village';
+import { YAW } from '../../simulation/physics/MovementSystem';
 import { CS, DX0, DZ0 } from '../../simulation/world/Dungeon';
 import { HST, doRest, houseMenu } from '../../simulation/world/Housing';
 import { addWG, dwalls } from '../../simulation/world/SpatialGrid';

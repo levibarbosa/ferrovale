@@ -6,7 +6,6 @@ import { save } from '../../core/SaveManager';
 import { EQUIP_SLOTS } from '../../data/items/armor.data';
 import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
 import { RARITY_COLORS } from '../../data/items/rarity.data';
-import { updChunks } from '../../presentation/ChunkRenderer';
 import { SUM, mercTp, summonSk } from '../ai/AllySystem';
 import { MON } from '../ai/BehaviorRunner';
 import { clearPJ, kill } from '../combat/CombatSystem';
@@ -218,7 +217,7 @@ export const USE = {
     store.camX = store.playerX;
     store.camZ = store.playerZ;
     stop();
-    updChunks(1);
+    bus.emit('world:playerTeleported', {});
     mercTp();
     bus.emit('ui:toast', {
       text: store.baseHouseKey ? 'Você voltou para casa' : 'Você retornou à praça',

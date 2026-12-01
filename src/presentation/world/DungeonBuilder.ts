@@ -6,12 +6,13 @@ import { ri, rnd } from '../../core/Random';
 import { DUNGEON_BOSSES } from '../../data/enemies/spawn-tables.data';
 import { THL } from '../../data/world/dungeons.data';
 import { sh } from '../EntityRenderer';
-import { COS, PPU, YAW, lam, scene, spr } from '../SceneManager';
+import { COS, PPU, lam, scene, spr } from '../SceneManager';
 import { P } from '../art/ItemIcons';
 import { G, R, T2, art, mk, rep, tile, tx } from '../art/PixelCanvas';
 import { crystalC, mush2, mushC, skullC } from '../art/Sprites';
 import { barrelC, boulderC, candle3, cart3, chest3, coffin3, crateC, crystal3, glowC, lampC, oreRC, stal3, topTex, urn3 } from './Props3D';
 import { mkMon, pickT } from '../../simulation/ai/BehaviorRunner';
+import { YAW } from '../../simulation/physics/MovementSystem';
 import { CS, DX0, DZ0, inD, mkChest } from '../../simulation/world/Dungeon';
 import { addWG, dwalls, hit } from '../../simulation/world/SpatialGrid';
 

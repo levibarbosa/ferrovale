@@ -2,7 +2,6 @@
 import { store } from '../../core/GameStore';
 import { EQ, EV, eq, isEqd, own, slotOf, st, up } from '../inventory/InventorySystem';
 import { EQUIP_STATS, INV } from '../inventory/ItemCatalog';
-import { CMPK } from '../../ui/inventory/ItemTooltip';
 
 export const lvB = () => Math.floor((store.level - 1) / 3);
 export const WPN = () => EQUIP_STATS[eq('w')] || {
@@ -91,3 +90,6 @@ export const calcM = () => {
 };
 export const dmgNow = () => Math.round((2 + eqDmg() + Math.floor((store.level - 1) * .7) + st.str + (own.rune ? 3 : 0)) * (store.furyTime > 0 ? 1.5 : 1));
 export const spd = () => 5 * eqSpd() * (own.boots ? 1.15 : 1) * (1 + st.agi * .04);
+
+/** Atributos comparados ao trocar equipamento: [chave, rótulo, casas decimais]. */
+export const CMPK = [['dmg', 'Dano total', 0], ['dps', 'Dano/s médio', 1], ['hp', 'Vida máx.', 0], ['blk', 'Bloqueio', 0], ['spd', 'Velocidade', 1]];

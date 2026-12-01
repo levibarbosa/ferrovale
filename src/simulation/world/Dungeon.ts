@@ -5,9 +5,8 @@ import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { MATERIAL_SHORT_NAMES } from '../../data/items/materials.data';
 import { THN } from '../../data/world/dungeons.data';
-import { updChunks } from '../../presentation/ChunkRenderer';
 import { rmSp, sh } from '../../presentation/EntityRenderer';
-import { YAW, dsp, scene, spr } from '../../presentation/SceneManager';
+import { dsp, scene, spr } from '../../presentation/SceneManager';
 import { PG4, genDG, pgm, portalC } from '../../presentation/world/DungeonBuilder';
 import { buildInt } from '../../presentation/world/InteriorBuilder';
 import { add3, chest3, openLid } from '../../presentation/world/Props3D';
@@ -17,7 +16,7 @@ import { clearPJ, gainXp } from '../combat/CombatSystem';
 import { xpNext } from '../combat/DamageCalculator';
 import { bagFits, give, own } from '../inventory/InventorySystem';
 import { PK, giveRare, rollRare } from '../inventory/LootSystem';
-import { freeNear, stop } from '../physics/MovementSystem';
+import { YAW, freeNear, stop } from '../physics/MovementSystem';
 import { WB } from './ChunkGenerator';
 import { CLRC } from './Housing';
 import { dwalls, hit } from './SpatialGrid';
@@ -213,7 +212,7 @@ export function exitD() {
   store.camPrevX = store.playerX;
   store.camPrevZ = store.playerZ;
   store.camLookX = store.camLookZ = 0;
-  updChunks(1);
+  bus.emit('world:playerTeleported', {});
   if (!wasHo || MER.some(c => c.ko <= 0 && Math.hypot(c.x - store.playerX, c.z - store.playerZ) > 8)) mercTp();
 }
 export function enterInterior(o) {

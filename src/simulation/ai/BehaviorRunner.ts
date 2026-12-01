@@ -4,14 +4,13 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { BIOME_SPAWNS, DUNGEON_SPAWNS, NIGHT_SPAWN } from '../../data/enemies/spawn-tables.data';
-import { updChunks } from '../../presentation/ChunkRenderer';
 import { rmSp, sh } from '../../presentation/EntityRenderer';
 import { SMAT, scene, spr } from '../../presentation/SceneManager';
 import { sheet } from '../../presentation/art/CharacterSprites';
 import { rep } from '../../presentation/art/PixelCanvas';
-import { NP } from '../../presentation/world/Village';
 import { MER, mTgt, mercHurt, mercTp, mercUpd, sumHurt, sumUpd } from './AllySystem';
 import { MT } from './Bestiary';
+import { NP } from './NpcBehavior';
 import { clearPJ, hurt, kill, mdg, pjUpd, rmMon, shoot } from '../combat/CombatSystem';
 import { calcM, lvB } from '../combat/DamageCalculator';
 import { SEEN, own } from '../inventory/InventorySystem';
@@ -484,7 +483,7 @@ export function worldUpd(dt, rdt) {
       MON.forEach(m => m.kx = m.kz = 0);
       clearPJ();
       stop();
-      updChunks(1);
+      bus.emit('world:playerTeleported', {});
       mercTp();
       bus.emit('ui:refresh', {});
       bus.emit('ui:toast', {

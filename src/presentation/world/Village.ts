@@ -5,7 +5,7 @@ import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { RPAL, VILLAGERS } from '../../data/world/npcs.data';
 import { mkNPC, sh } from '../EntityRenderer';
-import { COS, COSY, PPU, SIN, YAW, box, flat, lam, scene, spr, tvar } from '../SceneManager';
+import { COS, PPU, SIN, box, flat, lam, scene, spr, tvar } from '../SceneManager';
 import { person } from '../art/CharacterSprites';
 import { iconOf } from '../art/ItemIcons';
 import { G, R, mk, rep, tx } from '../art/PixelCanvas';
@@ -14,8 +14,9 @@ import { cobT, floorT, roofRed, roofSlate, roofThatch, roofWood, woodT } from '.
 import { trees, tufts } from '../art/Vegetation';
 import { house, lpool, mkStall, prop, regHouse, roofMesh } from './Buildings';
 import { IA, barrelC, crateC, glowC, lampC } from './Props3D';
-import { villagerReact } from '../../simulation/ai/NpcBehavior';
+import { NP, villagerReact } from '../../simulation/ai/NpcBehavior';
 import { shops } from '../../simulation/inventory/ItemCatalog';
+import { COSY, YAW } from '../../simulation/physics/MovementSystem';
 import { HOUSES } from '../../simulation/world/Housing';
 import { hs, walls } from '../../simulation/world/SpatialGrid';
 
@@ -41,7 +42,6 @@ const tree = (x, z, col) => {
 };
 const okp = (x, z) => !(Math.abs(x) < 3 && z > -5) && !(Math.abs(x) > 2 && Math.abs(x) < 10.5 && z > 4 && z < 11) && !(x > 14 && z < -1.5) && !(z > -.5 && z < 5.4) && !(Math.abs(x) < 8 && z < 1.5 && z > -11.5) && !hs.some(([a, b, c, d]) => x > a - 2 && x < c + 2 && z > b - 2 && z < d + 2);
 export let keepers;
-export let NP;
 export const PREFN = {
   shop: {
     name: 'PREFEITURA DE FERROVALE',
@@ -234,7 +234,7 @@ export function boot6() {
 
 /** Fase de inicialização (ordem global definida em main.ts). */
 export function boot7() {
-  NP = VILLAGERS.map(v => mkNPC([v.name, v.pal, v.lines, v.gift, villagerReact(v)]));
+  NP.push(...VILLAGERS.map(v => mkNPC([v.name, v.pal, v.lines, v.gift, villagerReact(v)])));
   {
     const D = i => [VH[i].cx, VH[i].cz + VH[i].d / 2 + .9];
     NP.forEach((n, i) => {

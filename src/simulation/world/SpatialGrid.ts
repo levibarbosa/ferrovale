@@ -1,8 +1,10 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import { store } from '../../core/GameStore';
-import { CHK } from '../../presentation/ChunkRenderer';
 import { CH, ckey, inRoad, wtr } from './ChunkGenerator';
 import { inD } from './Dungeon';
+
+/** Máscaras de água (64×64 por chunk) dos chunks carregados, registradas pelo ChunkRenderer. */
+export const WATER_MASKS = new Map();
 
 export const walls = [];
 export const hs = [];
@@ -34,7 +36,7 @@ export const hit = (x, z) => {
 };
 function wBlk(x, z) {
   if (x * x + z * z < 2116) return 0;
-  const ch = CHK.get(ckey(Math.floor(x / CH), Math.floor(z / CH)));
+  const ch = WATER_MASKS.get(ckey(Math.floor(x / CH), Math.floor(z / CH)));
   if (ch && ch.wm) {
     const i = Math.floor((x - ch.x0) * 2),
       j = Math.floor((z - ch.z0) * 2),

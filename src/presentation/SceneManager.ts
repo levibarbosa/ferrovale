@@ -12,6 +12,7 @@ import { T2, rep } from './art/PixelCanvas';
 import { ambUpd } from './feedback/ParticlePool';
 import { LPM, WGM } from './world/Buildings';
 import { arw } from './world/DungeonBuilder';
+import { COSY, SINY, YAW } from '../simulation/physics/MovementSystem';
 import { inD } from '../simulation/world/Dungeon';
 import { $ } from '../ui/dom';
 import { lay } from '../ui/hud/HudController';
@@ -45,9 +46,6 @@ export const PPU = 16;
 export const TILT = 30 * Math.PI / 180;
 export let COS;
 export let SIN;
-export const YAW = Math.PI / 4;
-export let SINY;
-export let COSY;
 export let scene;
 export let amb;
 export let sun;
@@ -262,8 +260,6 @@ export function boot2() {
   applyRot();
   COS = Math.cos(TILT);
   SIN = Math.sin(TILT);
-  SINY = Math.sin(YAW);
-  COSY = Math.cos(YAW);
 }
 
 /** Fase de inicialização (ordem global definida em main.ts). */

@@ -6,10 +6,11 @@ import { CFG } from '../../core/SaveManager';
 import { AK, AKB } from '../../data/world/biomes.data';
 import { THL } from '../../data/world/dungeons.data';
 import { WNU } from '../ChunkRenderer';
-import { QH, SG, TILT, VPH, VPW, YAW, cam, scene, v3 } from '../SceneManager';
+import { QH, SG, TILT, VPH, VPW, cam, scene, v3 } from '../SceneManager';
 import { T2 } from '../art/PixelCanvas';
 import { CHIM } from '../world/Buildings';
 import { IA } from '../world/Props3D';
+import { YAW } from '../../simulation/physics/MovementSystem';
 import { biome } from '../../simulation/world/ChunkGenerator';
 import { inD } from '../../simulation/world/Dungeon';
 

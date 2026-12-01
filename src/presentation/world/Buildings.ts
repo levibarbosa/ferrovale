@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { store } from '../../core/GameStore';
 import { sh } from '../EntityRenderer';
-import { COS, COSY, PPU, SMAT, box, lam, spr } from '../SceneManager';
+import { COS, PPU, SMAT, box, lam, spr } from '../SceneManager';
 import { person } from '../art/CharacterSprites';
 import { G, R, T2, mk, rep, tx } from '../art/PixelCanvas';
 import { bannerC, bflagC, flagC, saleC } from '../art/Sprites';
 import { GTX, floorT, front2, plasterT, woodT } from '../art/Textures';
 import { barrelC, crateC } from './Props3D';
 import { keepers, wm } from './Village';
+import { COSY } from '../../simulation/physics/MovementSystem';
 import { HOUSES, HST } from '../../simulation/world/Housing';
 import { hs, walls } from '../../simulation/world/SpatialGrid';
 

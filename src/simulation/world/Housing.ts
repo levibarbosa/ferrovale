@@ -3,7 +3,6 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { save } from '../../core/SaveManager';
 import { HCAP, HUP } from '../../data/world/housing.data';
-import { updChunks } from '../../presentation/ChunkRenderer';
 import { bflagC, flagC, hpkC, saleC } from '../../presentation/art/Sprites';
 import { PREFN } from '../../presentation/world/Village';
 import { MER, mMhp, mercTp } from '../ai/AllySystem';
@@ -41,7 +40,7 @@ export function travelTo(H, cost) {
   store.camPrevX = store.playerX;
   store.camPrevZ = store.playerZ;
   store.camLookX = store.camLookZ = 0;
-  updChunks(1);
+  bus.emit('world:playerTeleported', {});
   mercTp();
   bus.emit('ui:toast', {
     text: 'Você chegou a ' + H.n,

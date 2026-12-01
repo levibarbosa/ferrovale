@@ -59,6 +59,11 @@ export interface EventMap {
   'player:appearanceChanged': Record<string, never>;
   /** posse/base das casas mudou: placas À VENDA / bandeiras precisam ser atualizadas */
   'world:housesChanged': Record<string, never>;
+  /** o jogador mudou de lugar sem andar (morte, pergaminho, viagem, saída de masmorra) */
+  'world:playerTeleported': Record<string, never>;
+  /** chegou ao alvo do clicar-para-andar: abrir loja / conversar (objetos legados) */
+  'ui:openShop': { shop: unknown };
+  'ui:talk': { npc: unknown };
   /** golpe corpo a corpo do jogador (arco de corte desenhado na apresentação) */
   'combat:playerSwing': { x: number; z: number; angle: number; weapon: string };
   'player:hurt': { amount: number; x: number; z: number };

@@ -1,5 +1,6 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
 import * as THREE from 'three';
+import { bus } from '../core/EventBus';
 import { store } from '../core/GameStore';
 import { drng, ri, rnd } from '../core/Random';
 import { CFG } from '../core/SaveManager';
@@ -7,7 +8,7 @@ import { BIOME_FLORA, WCOL } from '../data/world/biomes.data';
 import { THK } from '../data/world/dungeons.data';
 import { COLS, KINDS, LINES, NMS, PALS, TIT } from '../data/world/npcs.data';
 import { mkNPC, rmSp, sh } from './EntityRenderer';
-import { PPU, QH, SWQ, YAW, box, dsp, scene, spr, tvar } from './SceneManager';
+import { PPU, QH, SWQ, box, dsp, scene, spr, tvar } from './SceneManager';
 import { P } from './art/ItemIcons';
 import { G, T2, art, mk, tx } from './art/PixelCanvas';
 import { mush2, mushC } from './art/Sprites';
@@ -19,14 +20,16 @@ import { CHIM, house, lpool, mkStall, prop, regHouse, stone } from './world/Buil
 import { PGc, mkCave } from './world/Caves';
 import { bonesC } from './world/DungeonBuilder';
 import { boulderC, crateC, glowC, lampC, oreRC } from './world/Props3D';
-import { NP, keepers, wm } from './world/Village';
+import { keepers, wm } from './world/Village';
 import { MON } from '../simulation/ai/BehaviorRunner';
+import { NP } from '../simulation/ai/NpcBehavior';
 import { RECA, RECF } from '../simulation/inventory/CraftingSystem';
 import { ALL, GEAR2, LOOT, RARE, shops } from '../simulation/inventory/ItemCatalog';
+import { YAW } from '../simulation/physics/MovementSystem';
 import { CH, RDS, VIL, WB, biome, ckey, cseed, danger, hh, inRoad, ovl, vn, wtr } from '../simulation/world/ChunkGenerator';
 import { CAVES, inD } from '../simulation/world/Dungeon';
 import { HOUSES } from '../simulation/world/Housing';
-import { WG, addWG, delWG, hs, walls } from '../simulation/world/SpatialGrid';
+import { WATER_MASKS, WG, addWG, delWG, hs, walls } from '../simulation/world/SpatialGrid';
 import { ALT, USED } from '../simulation/world/WorldEvents';
 
 let OPH = null;
@@ -532,9 +535,11 @@ function genChunk(ca, cb) {
   }
   store.rngSeed = svd;
   CHK.set(ckey(ca, cb), ch);
+  WATER_MASKS.set(ckey(ca, cb), ch);
 }
 function unloadChunk(k, ch) {
   CHK.delete(k);
+  WATER_MASKS.delete(k);
   if (ch.wov) {
     ch.wov.material.uniforms.uM.value.dispose();
     const i = WOV.indexOf(ch.wov);
@@ -619,4 +624,9 @@ export function boot4() {
   }), {
     _k: 1
   });
+}
+
+/** Recarrega imediatamente os chunks ao redor quando o jogador é teleportado (morte, pergaminho, viagem). */
+export function installChunkListeners() {
+  bus.on('world:playerTeleported', () => updChunks(1));
 }

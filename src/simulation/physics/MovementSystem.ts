@@ -1,10 +1,10 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { readMoveAxis } from '../../core/InputManager';
 import { rnd } from '../../core/Random';
-import { COSY, SINY } from '../../presentation/SceneManager';
-import { NP } from '../../presentation/world/Village';
 import { MON } from '../ai/BehaviorRunner';
+import { NP } from '../ai/NpcBehavior';
 import { atk } from '../combat/CombatSystem';
 import { WPN, spd } from '../combat/DamageCalculator';
 import { WB } from '../world/ChunkGenerator';
@@ -12,8 +12,12 @@ import { CS, DX0, DZ0, enterDungeon, exitD, inD, openChest } from '../world/Dung
 import { houseOpen } from '../world/Housing';
 import { hit } from '../world/SpatialGrid';
 import { openW, useAlt } from '../world/WorldEvents';
-import { talk } from '../../ui/panels/DialogBox';
-import { openShop } from '../../ui/panels/ShopPanel';
+
+
+/** Rotação da câmera isométrica (45°): base para converter direções de tela em direções de mundo. */
+export const YAW = Math.PI / 4;
+export const SINY = Math.sin(YAW);
+export const COSY = Math.cos(YAW);
 
 export const nhit = (x, z) => NP.some(n => !n.inside && Math.hypot(x - n.x, z - n.z) < .75) || MON.some(m => Math.hypot(x - m.x, z - m.z) < .6);
 export const pblk = (x, z) => {
@@ -290,7 +294,7 @@ export function clickMove(dt) {
     }
     if (tg.t == 'n' && d < 1.7) {
       stop();
-      talk(o);
+      bus.emit('ui:talk', { npc: o });
       return 0;
     }
     if (tg.t == 'm' && (d < 1.4 || WPN().rng && d < 9 && los(store.playerX, store.playerZ, o.x, o.z))) {
@@ -305,7 +309,7 @@ export function clickMove(dt) {
     }
   } else if (tg && tg.t == 's' && Math.hypot(tg.x - store.playerX, tg.z - store.playerZ) < .7) {
     stop();
-    openShop(tg.s);
+    bus.emit('ui:openShop', { shop: tg.s });
     return 0;
   } else if (tg && tg.t == 'd' && Math.hypot(tg.x - store.playerX, tg.z - store.playerZ) < .7) {
     stop();
@@ -355,7 +359,7 @@ export function clickMove(dt) {
     return 1;
   }
   if (!store.movePath || !store.movePath.length) {
-    if (tg && tg.t == 's' && Math.hypot(tg.x - store.playerX, tg.z - store.playerZ) < 1.6) openShop(tg.s);
+    if (tg && tg.t == 's' && Math.hypot(tg.x - store.playerX, tg.z - store.playerZ) < 1.6) bus.emit('ui:openShop', { shop: tg.s });
     if (!tg || tg.t != 'n' && tg.t != 'm') stop();
   }
   return 0;

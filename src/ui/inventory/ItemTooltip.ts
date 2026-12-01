@@ -76,7 +76,6 @@ export const evoTxt = id => {
   if (!s) return '';
   return s[0] == 'w' ? '+2 dano' : s[0] == 'c' ? '+3% velocidade' : (s[0] == 'a' ? '+4 vida' : '+3 vida') + (n == 4 ? ' e +1 bloqueio' : '');
 };
-export const CMPK = [['dmg', 'Dano total', 0], ['dps', 'Dano/s médio', 1], ['hp', 'Vida máx.', 0], ['blk', 'Bloqueio', 0], ['spd', 'Velocidade', 1]];
 const fmtV = (v, dc) => dc ? fx1(v) : v;
 function cmpL(id) {
   return cmpR(id).map(r => [r.n, fmtV(r.a, r.dc) + ' → ' + fmtV(r.b, r.dc) + (r.d ? ' (' + (r.d > 0 ? '+' : '') + fmtV(r.d, r.dc) + ')' : '')]);

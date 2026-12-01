@@ -4,7 +4,7 @@ import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
 import { ri, rnd } from '../../core/Random';
 import { DY, rmSp } from '../../presentation/EntityRenderer';
-import { YAW, scene } from '../../presentation/SceneManager';
+import { scene } from '../../presentation/SceneManager';
 import { T2 } from '../../presentation/art/PixelCanvas';
 import { glowC } from '../../presentation/world/Props3D';
 import { ARW, MER, PT, mHit, mercHurt } from '../ai/AllySystem';
@@ -14,7 +14,7 @@ import { MAXL, WPN, calcM, dmgNow, eqBlk, xpNext } from './DamageCalculator';
 import { KT, eq, give, own } from '../inventory/InventorySystem';
 import { INV } from '../inventory/ItemCatalog';
 import { dropHeal, giveRare, rollRare } from '../inventory/LootSystem';
-import { DA, fdir } from '../physics/MovementSystem';
+import { DA, YAW, fdir } from '../physics/MovementSystem';
 import { bossDown, inD } from '../world/Dungeon';
 import { hit } from '../world/SpatialGrid';
 export function hurt(d, poi) {
