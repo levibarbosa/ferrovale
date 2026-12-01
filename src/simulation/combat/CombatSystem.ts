@@ -14,7 +14,8 @@ import { MAXL, WPN, calcM, dmgNow, eqBlk, xpNext } from './DamageCalculator';
 import { KT, eq, give, own } from '../inventory/InventorySystem';
 import { INV } from '../inventory/ItemCatalog';
 import { dropHeal, giveRare, rollRare } from '../inventory/LootSystem';
-import { DA, YAW, fdir } from '../physics/MovementSystem';
+import { DA, YAW } from '../physics/MovementSystem';
+import { setPlayerFacing } from '../physics/PlayerLocomotion';
 import { bossDown, inD } from '../world/Dungeon';
 import { hit } from '../world/SpatialGrid';
 export function hurt(d, poi) {
@@ -364,7 +365,7 @@ export function atk(a) {
   store.attackCooldown = W.cd;
   const c = Math.cos(a),
     s = Math.sin(a);
-  store.playerDir = fdir(c, s);
+  setPlayerFacing(c, s);
   if (W.rng) {
     bus.emit('audio:sfx', {
       id: 'cast'

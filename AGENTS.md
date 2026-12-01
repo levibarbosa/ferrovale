@@ -57,7 +57,9 @@ data/world/     biomes · npcs · shops · mercenaries · housing · dungeons ·
 
 simulation/world/      ChunkGenerator (ruído/biomas/água, puro) · SpatialGrid (colisão O(1)) · WorldClock
                        Dungeon (entrar/sair, baús, chefes) · Housing (casas, viagem, descanso) · WorldEvents
-simulation/physics/    MovementSystem (eixo isométrico, A*, linha de visão, clicar-para-andar)
+simulation/physics/    MovementSystem (clicar-para-andar, bloqueios) · PlayerLocomotion (WASD/joystick: normalização,
+                       projeção iso -45°, inércia exponencial, direção) · Pathfinding (A*, linha de visão, steering)
+                       · MoveMath (matemática 2D pura: YAW, fdir, normalizeInto, screenToWorldInto, dampFactor)
 simulation/combat/     CombatSystem (golpes, projéteis, dano, morte, XP) · DamageCalculator (fórmulas puras)
 simulation/inventory/  ItemCatalog · InventorySystem (bolsa, barra, uso) · CraftingSystem · LootSystem
 simulation/ai/         BehaviorRunner (IA e spawn de monstros, worldUpd) · Bestiary · NpcBehavior · AllySystem
@@ -151,6 +153,7 @@ depois refinados à mão.
 - Arquivos com `// @ts-nocheck` na primeira linha são código migrado ainda sem tipagem. Ao trabalhar
   num deles, prefira tipar o que tocar e remover o `@ts-nocheck` quando o `tsc` aceitar. Já estritos:
   `contracts/`, `core/`, `data/`, `ChunkGenerator`, `SpatialGrid`, `WorldClock`, `DamageCalculator`,
+  `MoveMath`, `PlayerLocomotion`,
   `ui/layout`, `ui/dom`, `main.ts`.
 - Nomes curtos herdados ainda aparecem dentro dos módulos migrados (glossário: `q` = definição do
   inimigo, `m` = instância de inimigo, `m.m`/`m.s` = sprite/sombra, `own` = posses, `EQ` = equipado,

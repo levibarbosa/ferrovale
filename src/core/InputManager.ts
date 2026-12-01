@@ -32,8 +32,14 @@ export interface MoveAxis {
   scale: number;
 }
 
-/** Direção de movimento em espaço de tela. Teclado tem prioridade sobre o joystick. */
-export function readMoveAxis(): MoveAxis {
+/** Resultado reutilizado de `readMoveAxis` (sem alocação por quadro). */
+const AXIS: MoveAxis = { x: 0, y: 0, scale: 1 };
+
+/**
+ * Direção de movimento em espaço de tela. Teclado tem prioridade sobre o joystick.
+ * Devolve sempre o mesmo objeto: copie os valores se precisar guardá-los.
+ */
+export function readMoveAxis(): Readonly<MoveAxis> {
   let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   let scale = 1;
@@ -45,7 +51,10 @@ export function readMoveAxis(): MoveAxis {
       scale = Math.min(1, (m - JOY_DEAD) / JOY_RANGE);
     }
   }
-  return { x, y, scale };
+  AXIS.x = x;
+  AXIS.y = y;
+  AXIS.scale = scale;
+  return AXIS;
 }
 
 // ——— input buffering ———

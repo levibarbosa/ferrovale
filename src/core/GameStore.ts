@@ -45,7 +45,14 @@ export interface GameState {
   // ——— jogador: posição e movimento ———
   playerX: number;
   playerZ: number;
+  /** direção de sprite 0..7 (derivada de `playerFacingX/Z`) · `pd` */
   playerDir: Facing;
+  /**
+   * direção para onde o jogador olha no plano XZ (vetor unitário). Só muda com intenção de
+   * movimento ou ataque: ao parar, guarda a última direção válida.
+   */
+  playerFacingX: number;
+  playerFacingZ: number;
   playerAnim: number;
   /** limites onde o jogador pode andar (mundo aberto ou masmorra) · `BX0..BZ1` */
   boundX0: number;
@@ -151,6 +158,8 @@ export const store: GameState = {
   playerX: 0,
   playerZ: -1.2,
   playerDir: 0,
+  playerFacingX: Math.SQRT1_2, // direção 0 (frente) = para baixo na tela
+  playerFacingZ: Math.SQRT1_2,
   playerAnim: 0,
   boundX0: 0,
   boundX1: 0,

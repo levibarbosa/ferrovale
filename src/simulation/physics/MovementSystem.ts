@@ -1,7 +1,12 @@
 // @ts-nocheck — módulo migrado do script monolítico; tipagem incremental pendente (ver AGENTS.md).
+/**
+ * [CAMADA 2] Movimento: entrada do jogador (delegada a `PlayerLocomotion`), clicar-para-andar,
+ * bloqueio por aldeões/monstros e busca de lugar livre. A navegação (A*, linha de visão,
+ * steering) vive em `Pathfinding`; a matemática isométrica pura, em `MoveMath`.
+ * Os nomes antigos continuam exportados daqui para os módulos que já os importam.
+ */
 import { bus } from '../../core/EventBus';
 import { store } from '../../core/GameStore';
-import { readMoveAxis } from '../../core/InputManager';
 import { rnd } from '../../core/Random';
 import { MON } from '../ai/BehaviorRunner';
 import { NP } from '../ai/NpcBehavior';
@@ -12,12 +17,12 @@ import { CS, DX0, DZ0, enterDungeon, exitD, inD, openChest } from '../world/Dung
 import { houseOpen } from '../world/Housing';
 import { hit } from '../world/SpatialGrid';
 import { openW, useAlt } from '../world/WorldEvents';
+import { COSY, SINY } from './MoveMath';
+import { findPath, fp, los } from './Pathfinding';
+import { readMoveIntent, resetPlayerVelocity, setPlayerFacing, stepPlayerLocomotion } from './PlayerLocomotion';
 
-
-/** Rotação da câmera isométrica (45°): base para converter direções de tela em direções de mundo. */
-export const YAW = Math.PI / 4;
-export const SINY = Math.sin(YAW);
-export const COSY = Math.cos(YAW);
+export { COSY, SINY, YAW, fdir } from './MoveMath';
+export { findPath, fp, los, steer } from './Pathfinding';
 
 export const nhit = (x, z) => NP.some(n => !n.inside && Math.hypot(x - n.x, z - n.z) < .75) || MON.some(m => Math.hypot(x - m.x, z - m.z) < .6);
 export const pblk = (x, z) => {
@@ -32,29 +37,6 @@ export const pblk = (x, z) => {
     if (d < .6 && d < Math.hypot(store.playerX - m.x, store.playerZ - m.z)) return 1;
   }
   return 0;
-};
-export function steer(o, ex, ez, sp, ck) {
-  const l = Math.hypot(ex, ez) || 1;
-  const sd = o.sd || 1;
-  for (const a0 of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9]) {
-    const a = a0 * sd;
-    const c = Math.cos(a),
-      s = Math.sin(a),
-      dx = (ex * c - ez * s) / l * sp,
-      dz = (ex * s + ez * c) / l * sp;
-    if (!hit(o.x + dx, o.z + dz) && !(ck && ck(o.x + dx, o.z + dz))) {
-      o.x += dx;
-      o.z += dz;
-      if (a) o.sd = a > 0 ? 1 : -1;
-      return 1;
-    }
-  }
-  return 0;
-}
-export const fdir = (dx, dz) => {
-  const a = dx * COSY - dz * SINY,
-    b = dx * SINY + dz * COSY;
-  return [3, 5, 0, 4, 2, 6, 1, 7][Math.round(Math.atan2(b, a) / .7854) & 7];
 };
 export let DA;
 export const sdir = (o, d, dt) => {
@@ -109,165 +91,10 @@ export const mvTo = (o, dx, dz, sp) => {
 };
 let psd = 1;
 let rpT = 0;
-const PGS = .5;
-let PB = null;
-let PN = 0;
-export function los(x0, z0, x1, z1) {
-  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .25);
-  for (let i = 1; i < n; i++) if (hit(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return 0;
-  return 1;
-}
-export function findPath(x0, z0, x1, z1) {
-  const CAP = 34,
-    M = 8,
-    ax = Math.max(Math.min(x0, x1) - M, x0 - CAP),
-    az = Math.max(Math.min(z0, z1) - M, z0 - CAP),
-    bx = Math.min(Math.max(x0, x1) + M, x0 + CAP),
-    bz = Math.min(Math.max(z0, z1) + M, z0 + CAP);
-  x1 = Math.max(ax + .3, Math.min(bx - .3, x1));
-  z1 = Math.max(az + .3, Math.min(bz - .3, z1));
-  const GW = Math.ceil((bx - ax) / PGS),
-    GH = Math.ceil((bz - az) / PGS),
-    N = GW * GH;
-  if (N > PN) {
-    PN = N;
-    PB = {
-      g: new Float32Array(N),
-      f: new Int32Array(N),
-      c: new Uint8Array(N),
-      b: new Uint8Array(N)
-    };
-  }
-  const g = PB.g,
-    from = PB.f,
-    cd = PB.c,
-    blk = PB.b;
-  g.fill(1e9, 0, N);
-  cd.fill(0, 0, N);
-  blk.fill(0, 0, N);
-  const okc = (a, b) => {
-    if (a < 0 || b < 0 || a >= GW || b >= GH) return 0;
-    const k = b * GW + a;
-    let v = blk[k];
-    if (!v) v = blk[k] = hit(ax + (a + .5) * PGS, az + (b + .5) * PGS) ? 2 : 1;
-    return v == 1;
-  };
-  const cl = (x, z) => [Math.max(0, Math.min(GW - 1, Math.floor((x - ax) / PGS))), Math.max(0, Math.min(GH - 1, Math.floor((z - az) / PGS)))];
-  let [sa, sb] = cl(x0, z0),
-    [ga, gb] = cl(x1, z1);
-  if (!okc(ga, gb)) {
-    let bs = null,
-      bd = 1e9;
-    for (let r = 1; r <= 8 && !bs; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) == r && okc(ga + a, gb + b) && a * a + b * b < bd) {
-      bd = a * a + b * b;
-      bs = [ga + a, gb + b];
-    }
-    if (!bs) return null;
-    [ga, gb] = bs;
-  }
-  const S = sb * GW + sa,
-    Gl = gb * GW + ga,
-    h = (a, b) => {
-      const dx = Math.abs(a - ga),
-        dz = Math.abs(b - gb);
-      return dx + dz - .586 * Math.min(dx, dz);
-    },
-    hk = [],
-    hf = [];
-  const push = (k, f) => {
-    let i = hk.length;
-    hk.push(k);
-    hf.push(f);
-    while (i > 0) {
-      const p = i - 1 >> 1;
-      if (hf[p] <= f) break;
-      hk[i] = hk[p];
-      hf[i] = hf[p];
-      i = p;
-    }
-    hk[i] = k;
-    hf[i] = f;
-  };
-  const pop = () => {
-    const k = hk[0],
-      lk = hk.pop(),
-      lf = hf.pop();
-    if (hk.length) {
-      let i = 0;
-      const n = hk.length;
-      for (;;) {
-        const l = 2 * i + 1,
-          r = l + 1;
-        let m = i,
-          mf = lf;
-        if (l < n && hf[l] < mf) {
-          m = l;
-          mf = hf[l];
-        }
-        if (r < n && hf[r] < mf) m = r;
-        if (m == i) break;
-        hk[i] = hk[m];
-        hf[i] = hf[m];
-        i = m;
-      }
-      hk[i] = lk;
-      hf[i] = lf;
-    }
-    return k;
-  };
-  g[S] = 0;
-  push(S, h(sa, sb));
-  let ex = 0;
-  while (hk.length && ex++ < 12000) {
-    const k = pop();
-    if (cd[k]) continue;
-    cd[k] = 1;
-    if (k == Gl) break;
-    const a = k % GW,
-      b = k / GW | 0;
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dz) continue;
-      const na = a + dx,
-        nb = b + dz;
-      if (!okc(na, nb) || dx && dz && (!okc(a + dx, b) || !okc(a, b + dz))) continue;
-      const nk = nb * GW + na,
-        c = g[k] + (dx && dz ? 1.414 : 1);
-      if (c < g[nk]) {
-        g[nk] = c;
-        from[nk] = k;
-        push(nk, c + h(na, nb));
-      }
-    }
-  }
-  if (!cd[Gl]) return null;
-  const pts = [];
-  for (let k = Gl; k != S; k = from[k]) pts.push([ax + (k % GW + .5) * PGS, az + ((k / GW | 0) + .5) * PGS]);
-  pts.reverse();
-  const la = pts.length ? pts[pts.length - 1] : [x0, z0];
-  if (!hit(x1, z1) && Math.hypot(la[0] - x1, la[1] - z1) < .8) pts.push([x1, z1]);
-  const out = [];
-  let c = [x0, z0],
-    i = 0;
-  while (i < pts.length) {
-    let j = pts.length - 1;
-    while (j > i && !los(c[0], c[1], pts[j][0], pts[j][1])) j--;
-    out.push(pts[j]);
-    c = pts[j];
-    i = j + 1;
-  }
-  return out;
-}
-export function fp(o, sp, ck) {
-  const w = o.path && o.path[0];
-  if (!w) return 0;
-  if (Math.hypot(w[0] - o.x, w[1] - o.z) < .2) {
-    o.path.shift();
-    return fp(o, sp, ck);
-  }
-  return steer(o, w[0] - o.x, w[1] - o.z, sp, ck);
-}
+/** Cancela o clicar-para-andar e a inércia (teleportes, painéis, chegada ao destino). */
 export const stop = () => {
   store.moveTarget = store.movePath = null;
+  resetPlayerVelocity();
 };
 export function goTo(x, z, tg) {
   store.moveTarget = tg;
@@ -298,7 +125,7 @@ export function clickMove(dt) {
       return 0;
     }
     if (tg.t == 'm' && (d < 1.4 || WPN().rng && d < 9 && los(store.playerX, store.playerZ, o.x, o.z))) {
-      store.playerDir = fdir(dx, dz);
+      setPlayerFacing(dx, dz);
       store.movePath = null;
       atk(Math.atan2(dz, dx));
       return 0;
@@ -354,7 +181,7 @@ export function clickMove(dt) {
   store.movePath = o.path;
   psd = o.sd;
   if (ok) {
-    store.playerDir = fdir(mx, mz);
+    setPlayerFacing(mx, mz);
     store.playerAnim += dt;
     return 1;
   }
@@ -378,35 +205,23 @@ export function boot2() {
   store.boundZ1 = WB;
 }
 
-/** Movimento do jogador por teclado/joystick (ou clique). Retorna true se o jogador se moveu. */
+/**
+ * Movimento do jogador por teclado/joystick (com inércia, ver `PlayerLocomotion`) ou por clique.
+ * Retorna true enquanto o jogador anda (inclui o deslize final da frenagem).
+ */
 export function updatePlayerMovement(dt) {
-  let mx = 0,
-    mz = 0,
-    jm = 1;
-  if (!store.openPanel) {
-    const axis = readMoveAxis();
-    mx = axis.x;
-    mz = axis.y;
-    jm = axis.scale;
-  }
-  if (mx || mz) {
-    const a = mx * COSY + mz * SINY;
-    mz = mz * COSY - mx * SINY;
-    mx = a;
-  }
-  const mv = mx || mz;
-  if (mv) {
+  const intent = readMoveIntent();
+  let moving;
+  if (intent > 0) {
     store.movePath = store.moveTarget = null;
-    const l = Math.hypot(mx, mz),
-      sp = spd() * (store.speedBoostTime > 0 ? 1.6 : 1) * dt * jm,
-      nx = Math.max(store.boundX0, Math.min(store.boundX1, store.playerX + mx / l * sp));
-    if (!hit(nx, store.playerZ) && !pblk(nx, store.playerZ)) store.playerX = nx;
-    const nz = Math.max(store.boundZ0, Math.min(store.boundZ1, store.playerZ + mz / l * sp));
-    if (!hit(store.playerX, nz) && !pblk(store.playerX, nz)) store.playerZ = nz;
-    store.playerDir = fdir(mx, mz);
-    store.playerAnim += dt;
-  } else if (!store.movePath && !store.moveTarget) store.playerAnim = 0;
-  const cm = mv ? 0 : clickMove(dt);
+    moving = stepPlayerLocomotion(dt, intent, pblk);
+  } else if (store.openPanel || store.movePath || store.moveTarget) {
+    resetPlayerVelocity(); // o caminho do clique dita a velocidade; painel aberto congela
+    moving = !!clickMove(dt);
+  } else {
+    moving = stepPlayerLocomotion(dt, 0, pblk); // sem entrada: frena até parar
+    if (!moving) store.playerAnim = 0;
+  }
   store.speedBoostTime = Math.max(0, store.speedBoostTime - dt);
-  return !!(mv || cm);
+  return moving;
 }
